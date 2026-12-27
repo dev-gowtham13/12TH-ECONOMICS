@@ -27,7 +27,25 @@ app.use(
 );
 app.use(express.json({ limit: '5mb' }));
 
-// ---------- Health ----------
+// ---------- Root & Health ----------
+app.get('/', (_req: Request, res: Response) => {
+  const db = readDb();
+  res.json({
+    status: 'ok',
+    service: '12th-economics-tamil-backend',
+    chapters: db.chapters.length,
+    questions: db.questions.length,
+    endpoints: [
+      '/health',
+      '/api/home',
+      '/api/chapters',
+      '/api/chapters/:id',
+      '/api/questions',
+      '/api/all',
+    ],
+  });
+});
+
 app.get('/health', (_req: Request, res: Response) => {
   const db = readDb();
   res.json({
