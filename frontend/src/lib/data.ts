@@ -2,7 +2,11 @@ import { supabase, isSupabaseConfigured } from './supabase';
 import { PDF_CHAPTERS, PDF_QUESTIONS } from '../data';
 import type { Chapter, ChapterWithCounts, Question } from '../types';
 
-const apiBaseUrl = (import.meta.env.VITE_API_URL?.trim() ?? '').replace(/\/+$/, '');
+const DEFAULT_PROD_API_URL = 'https://12-th-economics-2567.vercel.app';
+const apiBaseUrl = (
+  import.meta.env.VITE_API_URL?.trim() ||
+  (import.meta.env.PROD ? DEFAULT_PROD_API_URL : '')
+).replace(/\/+$/, '');
 
 export const isApiConfigured = Boolean(apiBaseUrl);
 

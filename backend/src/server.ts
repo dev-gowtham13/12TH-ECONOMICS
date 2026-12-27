@@ -8,10 +8,16 @@ import type { Chapter, MarkType, Question } from './types.js';
 
 const app = express();
 
-const allowedOrigins = (process.env.CORS_ORIGIN || 'http://127.0.0.1:5173,http://localhost:5173')
+const DEFAULT_ORIGINS = [
+  'https://12-th-economics.vercel.app',
+  'http://127.0.0.1:5173',
+  'http://localhost:5173',
+];
+const envOrigins = (process.env.CORS_ORIGIN || '')
   .split(',')
-  .map((o) => o.trim())
+  .map((o) => o.trim().replace(/\/+$/, ''))
   .filter(Boolean);
+const allowedOrigins = Array.from(new Set([...DEFAULT_ORIGINS, ...envOrigins]));
 
 app.use(
   cors({
