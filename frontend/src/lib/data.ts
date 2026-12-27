@@ -2,6 +2,10 @@ import { supabase, isSupabaseConfigured } from './supabase';
 import { PDF_CHAPTERS, PDF_QUESTIONS } from '../data';
 import type { Chapter, ChapterWithCounts, Question } from '../types';
 
+const apiBaseUrl = (import.meta.env.VITE_API_URL?.trim() ?? '').replace(/\/+$/, '');
+
+export const isApiConfigured = Boolean(apiBaseUrl);
+
 export interface HomeData {
   chapters: ChapterWithCounts[];
   allQuestionIds: string[];
@@ -11,7 +15,8 @@ export interface HomeData {
 
 function buildChapterSummaries(
   chapters: Chapter[],
-  questions: Pick<Question, 'id' | 'chapter_id' | 'mark_type' | 'is_important'>[]
+  questions: Pick<Question, 'id' | 'chapter_id' | 'mark_type' | 'is_important'>[],
+  isDemoMode: boolean
 ): HomeData {
   const byChapter = new Map<string, ChapterWithCounts>();
 
@@ -44,40 +49,61 @@ function buildChapterSummaries(
     ),
     allQuestionIds,
     importantQuestionIds,
-    isDemoMode: !isSupabaseConfigured,
+    isDemoMode,
   };
 }
 
+async function fetchJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${apiBaseUrl}${path}`);
+  if (!res.ok) {
+    throw new Error(`API error (${res.status}) while loading ${path}`);
+  }
+  return (await res.json()) as T;
+}
+
 export async function fetchHomeData(): Promise<HomeData> {
-  if (!supabase) {
-    return buildChapterSummaries(PDF_CHAPTERS, PDF_QUESTIONS);
+  // 1) Separate Express backend API (VITE_API_URL)
+  if (isApiConfigured) {
+    try {
+      const payload = await fetchJson<{
+        chapters: Chapter[];
+        questions: Pick<Question, 'id' | 'chapter_id' | 'mark_type' | 'is_important'>[];
+      }>('/api/home');
+      return buildChapterSummaries(payload.chapters, payload.questions, false);
+    } catch {
+      // Graceful fallback so students never see a blank screen if backend sleeps
+    }
   }
 
-  const [chaptersRes, questionsRes] = await Promise.all([
-    supabase
-      .from('chapters')
-      .select('id, chapter_no, title_ta, created_at')
-      .order('chapter_no', { ascending: true }),
-    supabase
-      .from('questions')
-      .select('id, chapter_id, mark_type, is_important'),
-  ]);
+  // 2) Direct Supabase connection (if configured)
+  if (supabase) {
+    const [chaptersRes, questionsRes] = await Promise.all([
+      supabase
+        .from('chapters')
+        .select('id, chapter_no, title_ta, created_at')
+        .order('chapter_no', { ascending: true }),
+      supabase
+        .from('questions')
+        .select('id, chapter_id, mark_type, is_important'),
+    ]);
 
-  if (chaptersRes.error) throw new Error(chaptersRes.error.message);
-  if (questionsRes.error) throw new Error(questionsRes.error.message);
+    if (chaptersRes.error) throw new Error(chaptersRes.error.message);
+    if (questionsRes.error) throw new Error(questionsRes.error.message);
 
-  // If Supabase is connected but empty, gracefully fall back to the bundled PDF study material
-  if (!chaptersRes.data || chaptersRes.data.length === 0) {
-    return buildChapterSummaries(PDF_CHAPTERS, PDF_QUESTIONS);
+    if (chaptersRes.data && chaptersRes.data.length > 0) {
+      return buildChapterSummaries(
+        chaptersRes.data as Chapter[],
+        (questionsRes.data ?? []) as Pick<
+          Question,
+          'id' | 'chapter_id' | 'mark_type' | 'is_important'
+        >[],
+        false
+      );
+    }
   }
 
-  return buildChapterSummaries(
-    (chaptersRes.data ?? []) as Chapter[],
-    (questionsRes.data ?? []) as Pick<
-      Question,
-      'id' | 'chapter_id' | 'mark_type' | 'is_important'
-    >[]
-  );
+  // 3) Bundled 12-chapter study material fallback
+  return buildChapterSummaries(PDF_CHAPTERS, PDF_QUESTIONS, !isSupabaseConfigured);
 }
 
 export async function fetchChapterStudyData(chapterId: string): Promise<{
@@ -85,6 +111,22 @@ export async function fetchChapterStudyData(chapterId: string): Promise<{
   questions: Question[];
   isDemoMode: boolean;
 }> {
+  if (isApiConfigured) {
+    try {
+      const payload = await fetchJson<{
+        chapter: Chapter | null;
+        questions: Question[];
+      }>(`/api/chapters/${encodeURIComponent(chapterId)}`);
+      return {
+        chapter: payload.chapter,
+        questions: payload.questions,
+        isDemoMode: false,
+      };
+    } catch {
+      // Fall through to Supabase / bundled dataset
+    }
+  }
+
   if (!supabase || chapterId.startsWith('ch-')) {
     const chapter = PDF_CHAPTERS.find((c) => c.id === chapterId) ?? null;
     const questions = PDF_QUESTIONS.filter(
@@ -122,6 +164,22 @@ export async function fetchAllStudyData(): Promise<{
   questions: Question[];
   isDemoMode: boolean;
 }> {
+  if (isApiConfigured) {
+    try {
+      const payload = await fetchJson<{
+        chapters: Chapter[];
+        questions: Question[];
+      }>('/api/all');
+      return {
+        chapters: payload.chapters,
+        questions: payload.questions,
+        isDemoMode: false,
+      };
+    } catch {
+      // Fall through to Supabase / bundled dataset
+    }
+  }
+
   if (!supabase) {
     return {
       chapters: PDF_CHAPTERS,
@@ -159,4 +217,3 @@ export async function fetchAllStudyData(): Promise<{
     isDemoMode: false,
   };
 }
-
