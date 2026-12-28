@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import {
   Bookmark,
   CheckCircle2,
+  Plus,
   RotateCcw,
   Settings as SettingsIcon,
   ShieldCheck,
   Type,
   User,
+  Users,
 } from 'lucide-react';
 import { AppShell } from '../components/AppShell';
 import {
@@ -17,12 +19,43 @@ import {
   savePrefs,
   type FontSizePref,
 } from '../lib/progress';
+import {
+  createStudentProfile,
+  getActiveStudentId,
+  listStudentProfiles,
+  switchStudentProfile,
+} from '../lib/smartLearning';
+import type { StudentProfile } from '../types';
 
 export function SettingsPage() {
   const initial = loadPrefs();
   const [studentName, setStudentName] = useState(initial.studentName);
   const [fontSize, setFontSize] = useState<FontSizePref>(initial.fontSize);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [profiles, setProfiles] = useState<StudentProfile[]>(() =>
+    listStudentProfiles()
+  );
+  const [activeId, setActiveId] = useState<string>(() => getActiveStudentId());
+  const [newAccountName, setNewAccountName] = useState('');
+
+  function handleSwitchAccount(id: string) {
+    switchStudentProfile(id);
+    setActiveId(id);
+    const prefs = loadPrefs();
+    setStudentName(prefs.studentName);
+    showNotice('மாணவர் கணக்கு மாற்றப்பட்டது.');
+  }
+
+  function handleCreateAccount(e: FormEvent) {
+    e.preventDefault();
+    if (!newAccountName.trim()) return;
+    const created = createStudentProfile(newAccountName);
+    setProfiles(listStudentProfiles());
+    setActiveId(created.id);
+    setStudentName(created.name);
+    setNewAccountName('');
+    showNotice(`புதிய கணக்கு "${created.name}" உருவாக்கப்பட்டது!`);
+  }
 
   function showNotice(text: string) {
     setSavedNotice(text);
@@ -78,6 +111,61 @@ export function SettingsPage() {
             {savedNotice}
           </div>
         )}
+
+        {/* Multi-Student Account Switcher */}
+        <div className="card-surface space-y-4 p-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-success-soft text-success">
+              <Users className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-[15px] font-bold text-heading">
+                மாணவர் கணக்குகள் (Multiple Student Accounts)
+              </h2>
+              <p className="text-xs text-subtle">
+                ஒவ்வொரு மாணவரின் முன்னேற்றமும் தனித்தனியாகச் சேமிக்கப்படும்.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {profiles.map((p) => {
+              const active = p.id === activeId;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => handleSwitchAccount(p.id)}
+                  className={`press-feedback inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all ${
+                    active
+                      ? 'border-brand bg-brand text-white shadow-sm'
+                      : 'border-line bg-slate-50 text-heading hover:border-brand-border'
+                  }`}
+                >
+                  <span>{p.name}</span>
+                  {active && <CheckCircle2 className="h-3.5 w-3.5" />}
+                </button>
+              );
+            })}
+          </div>
+
+          <form onSubmit={handleCreateAccount} className="flex flex-col gap-2.5 sm:flex-row">
+            <input
+              type="text"
+              value={newAccountName}
+              onChange={(e) => setNewAccountName(e.target.value)}
+              placeholder="புதிய மாணவர் பெயர்..."
+              className="tap-target flex-1 rounded-xl border border-line bg-slate-50 px-3.5 text-sm text-heading focus:border-brand focus:bg-white focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="tap-target inline-flex items-center justify-center gap-1.5 rounded-xl border border-brand-border bg-brand-soft px-4 text-xs font-bold text-brand-dark hover:bg-brand hover:text-white"
+            >
+              <Plus className="h-4 w-4" />
+              புதிய கணக்கு சேர்
+            </button>
+          </form>
+        </div>
 
         {/* Profile name */}
         <form onSubmit={handleSave} className="card-surface space-y-4 p-6">

@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Bookmark,
   CreditCard,
+  Layers,
   ListChecks,
   RotateCcw,
   Search,
@@ -14,6 +15,8 @@ import { AppShell } from '../components/AppShell';
 import { CardSkeleton } from '../components/LoadingSkeleton';
 import { McqCard } from '../components/McqCard';
 import { FlashCard } from '../components/FlashCard';
+import { SmartOneMarkBatch } from '../components/SmartOneMarkBatch';
+import { SmartTwoMarkBatch } from '../components/SmartTwoMarkBatch';
 import { fetchAllStudyData } from '../lib/data';
 import {
   countGotIt,
@@ -23,7 +26,11 @@ import {
   toggleBookmark,
   type ProgressMap,
 } from '../lib/progress';
-import type { Chapter, MarkType, ProgressStatus, Question } from '../types';
+import {
+  hydrateSmartLearningFromServer,
+  loadSmartLearningState,
+} from '../lib/smartLearning';
+import type { Chapter, MarkType, ProgressStatus, Question, SmartLearningState } from '../types';
 
 const MARK_TITLES: Record<MarkType, { title: string; subtitle: string }> = {
   '1m': {
@@ -58,6 +65,31 @@ export function MarkPracticePage() {
 
   const [progress, setProgress] = useState<ProgressMap>(() => loadProgress());
   const [bookmarks, setBookmarks] = useState<string[]>(() => loadBookmarks());
+  const [smartState, setSmartState] = useState<SmartLearningState>(() =>
+    loadSmartLearningState()
+  );
+  const [practiceMode, setPracticeMode] = useState<'smart' | 'browse'>('smart');
+
+  useEffect(() => {
+    let active = true;
+    hydrateSmartLearningFromServer().then((remote) => {
+      if (active) {
+        setSmartState(remote);
+        setProgress(loadProgress());
+        setBookmarks(loadBookmarks());
+      }
+    });
+    function onStudentSwitch() {
+      setSmartState(loadSmartLearningState());
+      setProgress(loadProgress());
+      setBookmarks(loadBookmarks());
+    }
+    window.addEventListener('tn12-student-switched', onStudentSwitch);
+    return () => {
+      active = false;
+      window.removeEventListener('tn12-student-switched', onStudentSwitch);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -159,21 +191,69 @@ export function MarkPracticePage() {
               <p className="mt-1 text-sm text-subtle">{info.subtitle}</p>
             </div>
 
-            <div className="flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-sm">
-              <div>
-                <p className="text-[11px] font-semibold text-subtle">மொத்த நிறைவு</p>
-                <p className="text-sm font-extrabold text-heading">
-                  {doneCount} / {markQuestions.length} ({pct}%)
-                </p>
-              </div>
-              <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-brand to-success transition-all duration-300"
-                  style={{ width: `${pct}%` }}
-                />
+            <div className="flex flex-wrap items-center gap-3">
+              {(activeMark === '1m' || activeMark === '2m') && (
+                <div className="inline-flex rounded-xl border border-line bg-white p-1 shadow-sm">
+                  <button
+                    type="button"
+                    onClick={() => setPracticeMode('smart')}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${
+                      practiceMode === 'smart'
+                        ? 'bg-gradient-to-r from-brand to-accent text-white shadow-sm'
+                        : 'text-subtle hover:text-heading'
+                    }`}
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    Smart Batch
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPracticeMode('browse')}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${
+                      practiceMode === 'browse'
+                        ? 'bg-heading text-white shadow-sm'
+                        : 'text-subtle hover:text-heading'
+                    }`}
+                  >
+                    <ListChecks className="h-3.5 w-3.5" />
+                    Browse All
+                  </button>
+                </div>
+              )}
+
+              <div className="flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 shadow-sm">
+                <div>
+                  <p className="text-[11px] font-semibold text-subtle">மொத்த நிறைவு</p>
+                  <p className="text-sm font-extrabold text-heading">
+                    {doneCount} / {markQuestions.length} ({pct}%)
+                  </p>
+                </div>
+                <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-brand to-success transition-all duration-300"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
               </div>
             </div>
           </div>
+
+          {activeMark === '1m' && practiceMode === 'smart' ? (
+            <SmartOneMarkBatch
+              chapters={chapters}
+              allOneMarkQuestions={markQuestions}
+              smartState={smartState}
+              onUpdateSmartState={setSmartState}
+            />
+          ) : activeMark === '2m' && practiceMode === 'smart' ? (
+            <SmartTwoMarkBatch
+              chapters={chapters}
+              allTwoMarkQuestions={markQuestions}
+              smartState={smartState}
+              onUpdateSmartState={setSmartState}
+            />
+          ) : (
+            <>
 
           {/* Filter toolbar */}
           <div className="card-surface flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
@@ -352,6 +432,8 @@ export function MarkPracticePage() {
               </div>
             )}
           </div>
+          </>
+          )}
         </div>
       )}
     </AppShell>

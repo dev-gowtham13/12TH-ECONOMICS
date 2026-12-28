@@ -31,8 +31,38 @@ export interface BugReport {
   created_at: string;
 }
 
+export interface FillBlankAttempt {
+  id: string;
+  batchIndex: number;
+  score: number;
+  total: number;
+  wrongQuestionIds: string[];
+  createdAt: string;
+}
+
+export interface StudentLearningState {
+  studentId: string;
+  studentName: string;
+  progressMap: Record<string, 'got_it' | 'practice'>;
+  bookmarks: string[];
+  oneMark: {
+    selectedUnits: string[];
+    currentBatchIndex: number;
+    masteredIds: string[];
+    retryQueue: string[];
+  };
+  twoMark: {
+    selectedUnits: string[];
+    currentBatchIndex: number;
+    readingStages: Record<string, [boolean, boolean, boolean]>;
+    testHistory: FillBlankAttempt[];
+  };
+  updatedAt: string;
+}
+
 export interface Database {
   chapters: Chapter[];
   questions: Question[];
   reports: BugReport[];
+  studentProgress: Record<string, StudentLearningState>;
 }

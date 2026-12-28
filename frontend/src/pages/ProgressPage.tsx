@@ -2,10 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  Award,
   BarChart3,
+  BookOpenCheck,
   CheckCircle2,
   Clock,
   Flame,
+  History,
+  Layers,
   RotateCcw,
 } from 'lucide-react';
 import { AppShell } from '../components/AppShell';
@@ -19,7 +23,13 @@ import {
   loadProgress,
   type ProgressMap,
 } from '../lib/progress';
-import type { Chapter, MarkType, Question } from '../types';
+import {
+  getQuestionReadingStages,
+  hydrateSmartLearningFromServer,
+  loadSmartLearningState,
+  saveSmartLearningState,
+} from '../lib/smartLearning';
+import type { Chapter, MarkType, Question, SmartLearningState } from '../types';
 
 export function ProgressPage() {
   const [chapters, setChapters] = useState<Chapter[]>([]);
@@ -27,14 +37,19 @@ export function ProgressPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<ProgressMap>(() => loadProgress());
+  const [smartState, setSmartState] = useState<SmartLearningState>(() =>
+    loadSmartLearningState()
+  );
 
   useEffect(() => {
     let active = true;
-    fetchAllStudyData()
-      .then((res) => {
+    Promise.all([fetchAllStudyData(), hydrateSmartLearningFromServer()])
+      .then(([res, remoteSmart]) => {
         if (!active) return;
         setChapters(res.chapters);
         setQuestions(res.questions);
+        setSmartState(remoteSmart);
+        setProgress(loadProgress());
       })
       .catch((err: unknown) => {
         if (active) {
@@ -44,8 +59,15 @@ export function ProgressPage() {
       .finally(() => {
         if (active) setLoading(false);
       });
+
+    function onSwitch() {
+      setSmartState(loadSmartLearningState());
+      setProgress(loadProgress());
+    }
+    window.addEventListener('tn12-student-switched', onSwitch);
     return () => {
       active = false;
+      window.removeEventListener('tn12-student-switched', onSwitch);
     };
   }, []);
 
@@ -54,6 +76,48 @@ export function ProgressPage() {
   const practiceAll = countPractice(progress, allIds);
   const remainingAll = Math.max(0, allIds.length - doneAll);
   const pctAll = allIds.length > 0 ? Math.round((doneAll / allIds.length) * 100) : 0;
+
+  // Smart learning metrics (1M & 2M)
+  const twoMarkQs = useMemo(
+    () => questions.filter((q) => q.mark_type === '2m'),
+    [questions]
+  );
+
+  const readingStats = useMemo(() => {
+    let stagesCompleted = 0;
+    let fullyRead3x = 0;
+    for (const q of twoMarkQs) {
+      const s = getQuestionReadingStages(smartState, q.id);
+      const count = Number(s[0]) + Number(s[1]) + Number(s[2]);
+      stagesCompleted += count;
+      if (count === 3) fullyRead3x += 1;
+    }
+    const totalStages = twoMarkQs.length * 3;
+    const pct = totalStages > 0 ? Math.round((stagesCompleted / totalStages) * 100) : 0;
+    return { stagesCompleted, totalStages, fullyRead3x, pct };
+  }, [twoMarkQs, smartState]);
+
+  const oneMarkPoolCount = useMemo(() => {
+    if (smartState.oneMark.selectedUnits.length === 0) return 0;
+    const sel = new Set(smartState.oneMark.selectedUnits);
+    return questions.filter((q) => q.mark_type === '1m' && sel.has(q.chapter_id)).length;
+  }, [questions, smartState.oneMark.selectedUnits]);
+
+  const twoMarkPoolCount = useMemo(() => {
+    if (smartState.twoMark.selectedUnits.length === 0) return 0;
+    const sel = new Set(smartState.twoMark.selectedUnits);
+    return twoMarkQs.filter((q) => sel.has(q.chapter_id)).length;
+  }, [twoMarkQs, smartState.twoMark.selectedUnits]);
+
+  const avgTestScore = useMemo(() => {
+    const history = smartState.twoMark.testHistory;
+    if (history.length === 0) return null;
+    const sumPct = history.reduce(
+      (acc, h) => acc + (h.total > 0 ? (h.score / h.total) * 100 : 0),
+      0
+    );
+    return Math.round(sumPct / history.length);
+  }, [smartState.twoMark.testHistory]);
 
   const byMark = useMemo(() => {
     const marks: MarkType[] = ['1m', '2m', '5m'];
@@ -86,6 +150,24 @@ export function ProgressPage() {
     );
     if (!ok) return;
     setProgress(clearAllProgress());
+    const resetSmart: SmartLearningState = {
+      ...smartState,
+      oneMark: {
+        selectedUnits: [],
+        currentBatchIndex: 0,
+        masteredIds: [],
+        retryQueue: [],
+      },
+      twoMark: {
+        selectedUnits: [],
+        currentBatchIndex: 0,
+        readingStages: {},
+        testHistory: [],
+      },
+      updatedAt: new Date().toISOString(),
+    };
+    setSmartState(resetSmart);
+    saveSmartLearningState(resetSmart);
   }
 
   return (
@@ -103,17 +185,19 @@ export function ProgressPage() {
             <div>
               <div className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
                 <BarChart3 className="h-3.5 w-3.5" />
-                தேர்வுத் தயார்நிலை
+                தேர்வுத் தயார்நிலை · {smartState.studentName}
               </div>
               <h1 className="mt-2.5 text-2xl font-bold text-heading sm:text-[28px]">
                 My Progress
               </h1>
               <p className="mt-1 text-sm text-subtle">
-                ஒவ்வொரு பாடம் மற்றும் மதிப்பெண் பிரிவிலும் உனது முன்னேற்றம்.
+                ஒவ்வொரு பாடம், தொகுதி (Batch), வாசிப்பு மற்றும் தேர்வு மதிப்பெண்களின் முழு விவரம்.
               </p>
             </div>
 
-            {doneAll + practiceAll > 0 && (
+            {(doneAll + practiceAll > 0 ||
+              smartState.oneMark.masteredIds.length > 0 ||
+              readingStats.stagesCompleted > 0) && (
               <button
                 type="button"
                 onClick={handleReset}
@@ -126,39 +210,115 @@ export function ProgressPage() {
           </div>
 
           {/* Summary KPIs */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <div className="card-surface flex items-center gap-4 p-5">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-success-soft text-success">
                 <CheckCircle2 className="h-6 w-6" />
               </div>
               <div>
-                <p className="text-xs font-semibold text-subtle">முடித்தவை</p>
+                <p className="text-xs font-semibold text-subtle">முடித்தவை (Mastered)</p>
                 <p className="text-2xl font-extrabold text-heading">
                   {doneAll} / {allIds.length} ({pctAll}%)
                 </p>
               </div>
             </div>
-            <div className="card-surface flex items-center gap-4 p-5">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-danger-soft text-danger">
-                <RotateCcw className="h-6 w-6" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-subtle">மீண்டும் படி</p>
-                <p className="text-2xl font-extrabold text-heading">
-                  {practiceAll}
-                </p>
-              </div>
-            </div>
+
             <div className="card-surface flex items-center gap-4 p-5">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-warning-soft text-warning">
                 <Clock className="h-6 w-6" />
               </div>
               <div>
-                <p className="text-xs font-semibold text-subtle">மீதமுள்ளவை</p>
+                <p className="text-xs font-semibold text-subtle">நிலுவை (Pending)</p>
                 <p className="text-2xl font-extrabold text-heading">
                   {remainingAll}
                 </p>
+                <p className="text-[11px] text-subtle">
+                  மீண்டும் முயற்சி: {smartState.oneMark.retryQueue.length}
+                </p>
               </div>
+            </div>
+
+            <div className="card-surface flex items-center gap-4 p-5">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                <BookOpenCheck className="h-6 w-6" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-subtle">2M 3-முறை வாசிப்பு</p>
+                <p className="text-2xl font-extrabold text-heading">
+                  {readingStats.fullyRead3x} / {twoMarkQs.length}
+                </p>
+                <p className="text-[11px] text-subtle">
+                  மொத்த வாசிப்புகள்: {readingStats.stagesCompleted}/{readingStats.totalStages}
+                </p>
+              </div>
+            </div>
+
+            <div className="card-surface flex items-center gap-4 p-5">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                <Award className="h-6 w-6" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-subtle">2M தேர்வு சராசரி</p>
+                <p className="text-2xl font-extrabold text-heading">
+                  {avgTestScore !== null ? `${avgTestScore}%` : '—'}
+                </p>
+                <p className="text-[11px] text-subtle">
+                  எழுதிய தேர்வுகள்: {smartState.twoMark.testHistory.length}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Batch Completion Status */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="card-surface flex items-center justify-between gap-4 p-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                  <Layers className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-heading">1M Smart Batch நிலை</p>
+                  <p className="mt-0.5 text-xs text-subtle">
+                    {oneMarkPoolCount > 0
+                      ? `தொகுதி ${smartState.oneMark.currentBatchIndex + 1} / ${Math.max(
+                          1,
+                          Math.ceil(oneMarkPoolCount / 5)
+                        )} · தேர்ந்தெடுத்த பாடங்கள்: ${smartState.oneMark.selectedUnits.length}`
+                      : 'இன்னும் பாடங்கள் தேர்வு செய்யப்படவில்லை'}
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/practice/1m"
+                className="shrink-0 rounded-xl border border-brand-border bg-brand-soft px-3.5 py-2 text-xs font-bold text-brand-dark hover:bg-brand hover:text-white"
+              >
+                தொடர்க →
+              </Link>
+            </div>
+
+            <div className="card-surface flex items-center justify-between gap-4 p-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                  <Layers className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-heading">2M Batch Learning நிலை</p>
+                  <p className="mt-0.5 text-xs text-subtle">
+                    {twoMarkPoolCount > 0
+                      ? `தொகுதி ${smartState.twoMark.currentBatchIndex + 1} / ${Math.max(
+                          1,
+                          Math.ceil(twoMarkPoolCount / 5)
+                        )} · தேர்ந்தெடுத்த பாடங்கள்: ${smartState.twoMark.selectedUnits.length}`
+                      : 'இன்னும் பாடங்கள் தேர்வு செய்யப்படவில்லை'}
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/practice/2m"
+                className="shrink-0 rounded-xl border border-brand-border bg-accent-soft px-3.5 py-2 text-xs font-bold text-accent-dark hover:bg-accent hover:text-white"
+              >
+                தொடர்க →
+              </Link>
             </div>
           </div>
 
@@ -231,7 +391,39 @@ export function ProgressPage() {
             </div>
           </div>
 
-          {/* Chapter-wise table/cards */}
+          {/* 2M Fill-in-the-Blanks Test Scores History */}
+          {smartState.twoMark.testHistory.length > 0 && (
+            <div className="card-surface p-6">
+              <div className="mb-4 flex items-center gap-2">
+                <History className="h-4 w-4 text-brand" />
+                <h2 className="text-[16px] font-bold text-heading">
+                  2M கோடிட்ட இடத் தேர்வு மதிப்பெண்கள்
+                </h2>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {smartState.twoMark.testHistory.slice(0, 8).map((attempt) => (
+                  <div
+                    key={attempt.id}
+                    className="rounded-xl border border-line bg-slate-50 px-4 py-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-heading">
+                        Batch {attempt.batchIndex + 1}
+                      </span>
+                      <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-extrabold text-brand">
+                        {attempt.score}/{attempt.total}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-subtle">
+                      {new Date(attempt.createdAt).toLocaleDateString('ta-IN')}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Unit-wise progress across all 12 chapters */}
           <div className="card-surface overflow-hidden">
             <div className="border-b border-line px-6 py-4">
               <h2 className="text-[16px] font-bold text-heading">

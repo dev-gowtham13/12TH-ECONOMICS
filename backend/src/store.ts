@@ -17,6 +17,10 @@ export function readDb(): Database {
     chapters: Array.isArray(parsed.chapters) ? parsed.chapters : [],
     questions: Array.isArray(parsed.questions) ? parsed.questions : [],
     reports: Array.isArray(parsed.reports) ? parsed.reports : [],
+    studentProgress:
+      parsed.studentProgress && typeof parsed.studentProgress === 'object'
+        ? parsed.studentProgress
+        : {},
   };
   return memoryDb;
 }

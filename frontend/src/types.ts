@@ -44,3 +44,42 @@ export interface BulkQuestionInput {
   is_important?: boolean;
   sort_order?: number;
 }
+
+export interface StudentProfile {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+export type ReadingStages = [boolean, boolean, boolean];
+
+export interface FillBlankAttempt {
+  id: string;
+  batchIndex: number;
+  score: number;
+  total: number;
+  wrongQuestionIds: string[];
+  createdAt: string;
+}
+
+export interface OneMarkSmartState {
+  selectedUnits: string[];
+  currentBatchIndex: number;
+  masteredIds: string[];
+  retryQueue: string[];
+}
+
+export interface TwoMarkSmartState {
+  selectedUnits: string[];
+  currentBatchIndex: number;
+  readingStages: Record<string, ReadingStages>;
+  testHistory: FillBlankAttempt[];
+}
+
+export interface SmartLearningState {
+  studentId: string;
+  studentName: string;
+  oneMark: OneMarkSmartState;
+  twoMark: TwoMarkSmartState;
+  updatedAt: string;
+}

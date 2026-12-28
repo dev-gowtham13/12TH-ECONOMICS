@@ -145,6 +145,82 @@ app.post('/api/reports', (req: Request, res: Response) => {
   res.status(201).json({ id: report.id, status: 'created' });
 });
 
+// ---------- Student Learning Progress Persistence ----------
+app.get('/api/student/:studentId/learning', (req: Request, res: Response) => {
+  const studentId = String(req.params.studentId || 'default').trim() || 'default';
+  const db = readDb();
+  const state = db.studentProgress[studentId] ?? null;
+  res.json({ studentId, state });
+});
+
+app.put('/api/student/:studentId/learning', (req: Request, res: Response) => {
+  const studentId = String(req.params.studentId || 'default').trim() || 'default';
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const db = readDb();
+  const existing = db.studentProgress[studentId];
+
+  const nextState = {
+    studentId,
+    studentName:
+      typeof body.studentName === 'string'
+        ? body.studentName
+        : existing?.studentName ?? 'மாணவர்',
+    progressMap:
+      body.progressMap && typeof body.progressMap === 'object'
+        ? (body.progressMap as Record<string, 'got_it' | 'practice'>)
+        : existing?.progressMap ?? {},
+    bookmarks: Array.isArray(body.bookmarks)
+      ? (body.bookmarks as string[])
+      : existing?.bookmarks ?? [],
+    oneMark:
+      body.oneMark && typeof body.oneMark === 'object'
+        ? (body.oneMark as {
+            selectedUnits: string[];
+            currentBatchIndex: number;
+            masteredIds: string[];
+            retryQueue: string[];
+          })
+        : existing?.oneMark ?? {
+            selectedUnits: [],
+            currentBatchIndex: 0,
+            masteredIds: [],
+            retryQueue: [],
+          },
+    twoMark:
+      body.twoMark && typeof body.twoMark === 'object'
+        ? (body.twoMark as {
+            selectedUnits: string[];
+            currentBatchIndex: number;
+            readingStages: Record<string, [boolean, boolean, boolean]>;
+            testHistory: Array<{
+              id: string;
+              batchIndex: number;
+              score: number;
+              total: number;
+              wrongQuestionIds: string[];
+              createdAt: string;
+            }>;
+          })
+        : existing?.twoMark ?? {
+            selectedUnits: [],
+            currentBatchIndex: 0,
+            readingStages: {},
+            testHistory: [],
+          },
+    updatedAt: new Date().toISOString(),
+  };
+
+  writeDb({
+    ...db,
+    studentProgress: {
+      ...db.studentProgress,
+      [studentId]: nextState,
+    },
+  });
+
+  res.json({ ok: true, state: nextState });
+});
+
 // ---------- Admin Auth & CRUD ----------
 app.post('/api/admin/login', (req: Request, res: Response) => {
   const { email, password } = (req.body ?? {}) as { email?: string; password?: string };
