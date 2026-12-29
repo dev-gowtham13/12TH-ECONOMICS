@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   BookOpenCheck,
@@ -52,9 +51,11 @@ export function SmartTwoMarkBatch({
     smartState.twoMark.selectedUnits.length > 0 ? 'learn' : 'units'
   );
 
-  // Fill-in-the-blanks test state
+  // Fill-in-the-blanks test state: questionId -> { blankIndex: chosenWord }
   const [testItems, setTestItems] = useState<FillBlankItem[]>([]);
-  const [testAnswers, setTestAnswers] = useState<Record<string, string>>({});
+  const [testAnswers, setTestAnswers] = useState<
+    Record<string, Record<number, string>>
+  >({});
   const [selectedChip, setSelectedChip] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [celebrateKey, setCelebrateKey] = useState(0);
@@ -159,7 +160,8 @@ export function SmartTwoMarkBatch({
     const targetQs = onlyIds
       ? batchQuestions.filter((q) => onlyIds.includes(q.id))
       : batchQuestions;
-    const generated = buildFillBlanksForBatch(targetQs, allTwoMarkQuestions);
+    const candidatePool = pool.length >= targetQs.length ? pool : allTwoMarkQuestions;
+    const generated = buildFillBlanksForBatch(targetQs, candidatePool);
     setTestItems(generated);
     setTestAnswers({});
     setSelectedChip(null);
@@ -167,19 +169,41 @@ export function SmartTwoMarkBatch({
     setStage('test');
   }
 
-  function assignBlank(questionId: string, word: string) {
+  function assignBlank(questionId: string, blankIdx: number, word: string) {
     if (submitted) return;
-    setTestAnswers((prev) => ({ ...prev, [questionId]: word }));
+    setTestAnswers((prev) => ({
+      ...prev,
+      [questionId]: {
+        ...(prev[questionId] ?? {}),
+        [blankIdx]: word,
+      },
+    }));
     setSelectedChip(null);
   }
 
+  function clearBlank(questionId: string, blankIdx: number) {
+    if (submitted) return;
+    setTestAnswers((prev) => {
+      const current = { ...(prev[questionId] ?? {}) };
+      delete current[blankIdx];
+      return { ...prev, [questionId]: current };
+    });
+  }
+
+  function isItemFullyCorrect(item: FillBlankItem): boolean {
+    const ans = testAnswers[item.questionId] ?? {};
+    return (
+      item.blanks.length > 0 &&
+      item.blanks.every((b) => ans[b.index] === b.correctKeyword)
+    );
+  }
+
   function handleSubmitTest() {
-    const testable = testItems.filter((item) => !item.flaggedForReview);
     const wrongIds: string[] = [];
     let score = 0;
 
-    for (const item of testable) {
-      if (testAnswers[item.questionId] === item.correctKeyword) {
+    for (const item of testItems) {
+      if (isItemFullyCorrect(item)) {
         score += 1;
       } else {
         wrongIds.push(item.questionId);
@@ -187,7 +211,7 @@ export function SmartTwoMarkBatch({
     }
 
     setSubmitted(true);
-    if (testable.length > 0 && score === testable.length) {
+    if (testItems.length > 0 && score === testItems.length) {
       setCelebrateKey((k) => k + 1);
     }
 
@@ -195,7 +219,7 @@ export function SmartTwoMarkBatch({
       id: `test-${Date.now().toString(36)}`,
       batchIndex: safeBatchIndex,
       score,
-      total: testable.length,
+      total: testItems.length,
       wrongQuestionIds: wrongIds,
       createdAt: new Date().toISOString(),
     });
@@ -207,20 +231,22 @@ export function SmartTwoMarkBatch({
     [chapters]
   );
 
-  const testableItems = testItems.filter((i) => !i.flaggedForReview);
-  const scoreCount = testableItems.filter(
-    (i) => testAnswers[i.questionId] === i.correctKeyword
-  ).length;
-  const wrongIdsInTest = testableItems
-    .filter((i) => testAnswers[i.questionId] !== i.correctKeyword)
+  const scoreCount = testItems.filter((i) => isItemFullyCorrect(i)).length;
+  const wrongIdsInTest = testItems
+    .filter((i) => !isItemFullyCorrect(i))
     .map((i) => i.questionId);
+  const totalBlanksCount = testItems.reduce((acc, i) => acc + i.blanks.length, 0);
+  const filledBlanksCount = testItems.reduce((acc, i) => {
+    const ans = testAnswers[i.questionId] ?? {};
+    return acc + i.blanks.filter((b) => Boolean(ans[b.index])).length;
+  }, 0);
 
   return (
     <div className="space-y-5">
       <CelebrationPopper
         trigger={celebrateKey}
         count={55}
-        greeting={`அருமை! ${scoreCount}/${testableItems.length} சரியான விடைகள் 🎉`}
+        greeting={`அருமை! ${scoreCount}/${testItems.length} சரியான விடைகள் 🎉`}
       />
 
       {/* Top status bar */}
@@ -462,7 +488,7 @@ export function SmartTwoMarkBatch({
                 </div>
                 <div>
                   <p className="text-lg font-extrabold text-heading">
-                    மதிப்பெண்: {scoreCount} / {testableItems.length}
+                    மதிப்பெண்: {scoreCount} / {testItems.length}
                   </p>
                   <p className="text-xs text-subtle">
                     தேர்வு வரலாறு தானாகச் சேமிக்கப்பட்டது.
@@ -497,105 +523,103 @@ export function SmartTwoMarkBatch({
 
           <div className="space-y-4">
             {testItems.map((item, idx) => {
-              if (item.flaggedForReview) {
-                return (
-                  <div
-                    key={item.questionId}
-                    className="card-surface border-warning-border bg-warning-soft/50 p-5"
-                  >
-                    <div className="flex items-start gap-3">
-                      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning-dark" />
-                      <div>
-                        <p className="text-sm font-bold text-heading">
-                          {idx + 1}. {item.originalQuestion}
-                        </p>
-                        <p className="mt-1 text-xs text-warning-dark">
-                          {item.flagReason}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              }
-
-              const chosen = testAnswers[item.questionId] ?? '';
-              const isRight = submitted && chosen === item.correctKeyword;
-              const isWrong = submitted && chosen !== item.correctKeyword;
-              const [beforeBlank, afterBlank] = item.promptWithBlank.split('______');
+              const ansMap = testAnswers[item.questionId] ?? {};
+              const isRight = submitted && isItemFullyCorrect(item);
+              const isWrong = submitted && !isItemFullyCorrect(item);
+              const usedWords = new Set(Object.values(ansMap));
 
               return (
                 <div key={item.questionId} className="card-surface space-y-4 p-5 sm:p-6">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-bold text-brand">
+                    <p className="text-xs font-bold text-[#0C1B48]">
                       வினா {idx + 1}: {item.originalQuestion}
                     </p>
-                    {isRight && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-bold text-success-dark">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        சரி
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="rounded-full bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#0C1B48]">
+                        {item.blanks.length} கோடிட்ட இடங்கள்
                       </span>
-                    )}
-                    {isWrong && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-danger-soft px-2.5 py-0.5 text-xs font-bold text-danger-dark">
-                        <XCircle className="h-3.5 w-3.5" />
-                        தவறு
-                      </span>
-                    )}
+                      {isRight && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-xs font-bold text-success-dark">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          சரி
+                        </span>
+                      )}
+                      {isWrong && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-danger-soft px-2.5 py-0.5 text-xs font-bold text-danger-dark">
+                          <XCircle className="h-3.5 w-3.5" />
+                          தவறு
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Sentence with Drop / Tap Blank Zone */}
-                  <div className="study-text-body rounded-2xl border border-line bg-slate-50/70 p-4 text-heading">
-                    <span>{beforeBlank}</span>
-                    <button
-                      type="button"
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        const word = e.dataTransfer.getData('text/plain');
-                        if (word) assignBlank(item.questionId, word);
-                      }}
-                      onClick={() => {
-                        if (selectedChip) {
-                          assignBlank(item.questionId, selectedChip);
-                        } else if (chosen && !submitted) {
-                          setTestAnswers((prev) => {
-                            const copy = { ...prev };
-                            delete copy[item.questionId];
-                            return copy;
-                          });
-                        }
-                      }}
-                      className={`mx-1.5 inline-flex min-h-[36px] min-w-[120px] items-center justify-center rounded-xl border-2 border-dashed px-3 py-1 text-sm font-bold transition-all ${
-                        isRight
-                          ? 'border-success bg-success-soft text-success-dark'
-                          : isWrong
-                          ? 'border-danger bg-danger-soft text-danger-dark'
-                          : chosen
-                          ? 'border-brand bg-brand-soft text-brand-dark border-solid'
-                          : selectedChip
-                          ? 'border-brand bg-brand-soft/60 text-brand animate-pulse'
-                          : 'border-slate-300 bg-white text-subtle'
-                      }`}
-                    >
-                      {chosen || '______'}
-                    </button>
-                    <span>{afterBlank}</span>
+                  {/* Sentence with Multiple Drop / Tap Blank Zones */}
+                  <div className="study-text-body rounded-2xl border border-line bg-slate-50/70 p-4 leading-loose text-heading">
+                    {item.segments.map((seg, segIdx) => {
+                      const blank = item.blanks[segIdx];
+                      if (!blank) {
+                        return <span key={segIdx}>{seg}</span>;
+                      }
+                      const chosen = ansMap[blank.index] ?? '';
+                      const blankRight =
+                        submitted && chosen === blank.correctKeyword;
+                      const blankWrong =
+                        submitted && chosen !== blank.correctKeyword;
+
+                      return (
+                        <span key={segIdx}>
+                          <span>{seg}</span>
+                          <button
+                            type="button"
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              const word = e.dataTransfer.getData('text/plain');
+                              if (word) assignBlank(item.questionId, blank.index, word);
+                            }}
+                            onClick={() => {
+                              if (selectedChip) {
+                                assignBlank(item.questionId, blank.index, selectedChip);
+                              } else if (chosen && !submitted) {
+                                clearBlank(item.questionId, blank.index);
+                              }
+                            }}
+                            className={`mx-1.5 inline-flex min-h-[34px] min-w-[110px] items-center justify-center rounded-xl border-2 border-dashed px-3 py-0.5 text-sm font-bold transition-all ${
+                              blankRight
+                                ? 'border-success bg-success-soft text-success-dark border-solid'
+                                : blankWrong
+                                ? 'border-danger bg-danger-soft text-danger-dark border-solid'
+                                : chosen
+                                ? 'border-[#62A7EA] bg-[#EFF6FF] text-[#0C1B48] border-solid'
+                                : selectedChip
+                                ? 'border-[#62A7EA] bg-[#EFF6FF] text-[#1D6FD6] animate-pulse'
+                                : 'border-slate-300 bg-white text-subtle'
+                            }`}
+                          >
+                            {chosen || `(${blank.index + 1}) ______`}
+                          </button>
+                        </span>
+                      );
+                    })}
                   </div>
 
                   {isWrong && (
-                    <p className="text-xs font-semibold text-success-dark">
-                      சரியான விடை: <strong>{item.correctKeyword}</strong>
-                    </p>
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-xs font-semibold text-emerald-800">
+                      சரியான விடைகள்:{' '}
+                      {item.blanks
+                        .map((b, i) => `(${i + 1}) ${b.correctKeyword}`)
+                        .join(' · ')}
+                    </div>
                   )}
 
                   {/* Draggable & Tap-to-Select Options */}
                   <div className="flex flex-wrap gap-2">
-                    {item.options.map((opt) => {
+                    {item.options.map((opt, optIdx) => {
                       const activeChip = selectedChip === opt;
-                      const usedHere = chosen === opt;
+                      const usedHere = usedWords.has(opt);
                       return (
                         <button
-                          key={opt}
+                          key={`${opt}-${optIdx}`}
                           type="button"
                           draggable={!submitted}
                           disabled={submitted}
@@ -612,10 +636,10 @@ export function SmartTwoMarkBatch({
                           }}
                           className={`press-feedback inline-flex cursor-grab items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all active:cursor-grabbing ${
                             usedHere
-                              ? 'border-brand bg-brand text-white shadow-sm'
+                              ? 'border-[#0C1B48] bg-[#0C1B48] text-white shadow-sm'
                               : activeChip
-                              ? 'border-brand bg-brand-soft text-brand-dark ring-2 ring-brand/25'
-                              : 'border-line bg-white text-heading hover:border-brand-border hover:bg-slate-50'
+                              ? 'border-[#62A7EA] bg-[#EFF6FF] text-[#0C1B48] ring-2 ring-[#62A7EA]/40'
+                              : 'border-line bg-white text-heading hover:border-[#62A7EA] hover:bg-slate-50'
                           }`}
                         >
                           <GripVertical className="h-3.5 w-3.5 opacity-55" />
@@ -629,15 +653,16 @@ export function SmartTwoMarkBatch({
             })}
           </div>
 
-          {!submitted && testableItems.length > 0 && (
+          {!submitted && testItems.length > 0 && (
             <div className="flex justify-end">
               <button
                 type="button"
                 onClick={handleSubmitTest}
-                className="btn-primary tap-target inline-flex items-center gap-2 rounded-xl px-7 text-sm font-semibold"
+                disabled={filledBlanksCount < totalBlanksCount}
+                className="btn-primary tap-target inline-flex items-center gap-2 rounded-xl px-7 text-sm font-semibold disabled:opacity-50"
               >
                 <CheckCircle2 className="h-4 w-4" />
-                தேர்வைச் சமர்ப்பி ({Object.keys(testAnswers).length}/{testableItems.length})
+                தேர்வைச் சமர்ப்பி ({filledBlanksCount}/{totalBlanksCount})
               </button>
             </div>
           )}

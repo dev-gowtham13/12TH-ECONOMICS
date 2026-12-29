@@ -62,11 +62,26 @@ export interface FillBlankAttempt {
   createdAt: string;
 }
 
+export interface OneMarkBatchAttempt {
+  id: string;
+  batchIndex: number;
+  score: number;
+  total: number;
+  correctIds: string[];
+  wrongIds: string[];
+  answers: Record<string, number>;
+  createdAt: string;
+}
+
 export interface OneMarkSmartState {
   selectedUnits: string[];
   currentBatchIndex: number;
   masteredIds: string[];
   retryQueue: string[];
+  unlockedBatchIndex?: number;
+  completedBatches?: number[];
+  draftAnswers?: Record<string, Record<string, number>>;
+  attemptHistory?: OneMarkBatchAttempt[];
 }
 
 export interface TwoMarkSmartState {

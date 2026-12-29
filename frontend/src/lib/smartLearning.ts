@@ -110,6 +110,10 @@ function defaultOneMark(): OneMarkSmartState {
     currentBatchIndex: 0,
     masteredIds: [],
     retryQueue: [],
+    unlockedBatchIndex: 0,
+    completedBatches: [],
+    draftAnswers: {},
+    attemptHistory: [],
   };
 }
 
