@@ -341,9 +341,9 @@ export function ProgressPage() {
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${
                           row.mark === '1m'
-                            ? 'bg-gradient-to-r from-brand to-indigo-400'
+                            ? 'bg-gradient-to-r from-[#62A7EA] to-[#3B82F6]'
                             : row.mark === '2m'
-                            ? 'bg-gradient-to-r from-accent to-purple-400'
+                            ? 'bg-gradient-to-r from-[#0C1B48] to-[#62A7EA]'
                             : 'bg-gradient-to-r from-success to-emerald-400'
                         }`}
                         style={{ width: `${row.pct}%` }}

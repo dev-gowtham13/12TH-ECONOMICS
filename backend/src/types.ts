@@ -31,6 +31,24 @@ export interface BugReport {
   created_at: string;
 }
 
+export interface StudentUser {
+  id: string;
+  fullName: string;
+  email: string;
+  passwordHash?: string;
+  provider: 'email' | 'google';
+  googleId?: string;
+  avatarUrl?: string;
+  createdAt: string;
+}
+
+export interface PasswordResetToken {
+  tokenHash: string;
+  userId: string;
+  email: string;
+  expiresAt: number;
+}
+
 export interface FillBlankAttempt {
   id: string;
   batchIndex: number;
@@ -38,6 +56,13 @@ export interface FillBlankAttempt {
   total: number;
   wrongQuestionIds: string[];
   createdAt: string;
+}
+
+export interface StudyStreaks {
+  currentStreak: number;
+  longestStreak: number;
+  lastStudyDate: string | null;
+  dailyCounts: Record<string, number>;
 }
 
 export interface StudentLearningState {
@@ -57,6 +82,7 @@ export interface StudentLearningState {
     readingStages: Record<string, [boolean, boolean, boolean]>;
     testHistory: FillBlankAttempt[];
   };
+  streaks?: StudyStreaks;
   updatedAt: string;
 }
 
@@ -64,5 +90,7 @@ export interface Database {
   chapters: Chapter[];
   questions: Question[];
   reports: BugReport[];
+  users: StudentUser[];
+  resetTokens: PasswordResetToken[];
   studentProgress: Record<string, StudentLearningState>;
 }

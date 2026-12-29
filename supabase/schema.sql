@@ -81,6 +81,38 @@ create policy "Admin delete questions"
   using (auth.role() = 'authenticated');
 
 -- ============================================================================
+-- 4. Student-Isolated Learning Progress (when using Supabase Auth)
+-- ============================================================================
+create table if not exists public.student_learning_progress (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  student_name text not null default '',
+  progress_map jsonb not null default '{}'::jsonb,
+  bookmarks jsonb not null default '[]'::jsonb,
+  one_mark jsonb not null default '{}'::jsonb,
+  two_mark jsonb not null default '{}'::jsonb,
+  streaks jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.student_learning_progress enable row level security;
+
+drop policy if exists "Students read own progress" on public.student_learning_progress;
+create policy "Students read own progress"
+  on public.student_learning_progress for select
+  using (auth.uid() = user_id);
+
+drop policy if exists "Students insert own progress" on public.student_learning_progress;
+create policy "Students insert own progress"
+  on public.student_learning_progress for insert
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Students update own progress" on public.student_learning_progress;
+create policy "Students update own progress"
+  on public.student_learning_progress for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- ============================================================================
 -- Admin Setup Note:
 -- 1. In Supabase Dashboard -> Authentication -> Users -> Add User
 -- 2. Create ONE admin email + password (disable public signups in Auth settings).

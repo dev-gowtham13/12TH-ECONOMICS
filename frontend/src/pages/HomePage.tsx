@@ -105,20 +105,20 @@ export function HomePage() {
       {!loading && !error && data && (
         <div className="animate-fade-up space-y-6 lg:space-y-7">
           {/* Welcome Hero Banner */}
-          <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1E1B4B] via-[#3730A3] to-[#6366F1] p-6 text-white shadow-card sm:p-8">
+          <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0C1B48] via-[#132968] to-[#1D6FD6] p-6 text-white shadow-card sm:p-8">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-violet-400/20 blur-3xl"
+              className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-[#62A7EA]/25 blur-3xl"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -bottom-20 right-24 h-52 w-52 rounded-full bg-indigo-300/15 blur-3xl"
+              className="pointer-events-none absolute -bottom-20 right-24 h-52 w-52 rounded-full bg-[#F7EA1E]/15 blur-3xl"
             />
 
             <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
               <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-indigo-100 backdrop-blur-sm">
-                  <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-[#BFDBFE] backdrop-blur-sm">
+                  <Sparkles className="h-3.5 w-3.5 text-[#F7EA1E]" />
                   12ஆம் வகுப்பு பொருளியல் · தமிழ் வழி
                 </div>
 
@@ -126,7 +126,7 @@ export function HomePage() {
                   வணக்கம்{greetingName ? `, ${greetingName}` : ', மாணவரே'}!
                 </h1>
 
-                <p className="mt-2 text-[15px] leading-relaxed text-indigo-100/90">
+                <p className="mt-2 text-[15px] leading-relaxed text-[#DBEAFE]">
                   இன்று ஒரு சிறிய இலக்கோடு தொடங்கு — தினமும் 10 வினாக்கள் பயிற்சி
                   செய்தாலே தேர்வில் எளிதாக அதிக மதிப்பெண் பெறலாம்.
                 </p>
@@ -135,7 +135,7 @@ export function HomePage() {
                   {continueChapter && (
                     <Link
                       to={`/chapter/${continueChapter.id}`}
-                      className="press-feedback inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white px-5 text-sm font-bold text-[#3730A3] shadow-lg transition-colors hover:bg-indigo-50"
+                      className="press-feedback inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#F7EA1E] px-5 text-sm font-extrabold text-[#0C1B48] shadow-lg transition-colors hover:bg-[#FEF08A]"
                     >
                       Continue Learning
                       <ArrowRight className="h-4 w-4" />
@@ -153,22 +153,22 @@ export function HomePage() {
 
               {/* Right summary ring-style card */}
               <div className="shrink-0 rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur-md lg:min-w-[230px]">
-                <p className="text-xs font-medium text-indigo-100">
+                <p className="text-xs font-medium text-[#BFDBFE]">
                   மொத்தத் தயாரிப்பு
                 </p>
                 <div className="mt-1.5 flex items-baseline gap-2">
                   <span className="text-4xl font-extrabold tracking-tight text-white">
                     {overallPct}%
                   </span>
-                  <span className="text-xs text-indigo-200">முடிந்தது</span>
+                  <span className="text-xs text-[#93C5FD]">முடிந்தது</span>
                 </div>
                 <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/20">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-emerald-300 to-emerald-400 transition-all duration-500"
+                    className="h-full rounded-full bg-gradient-to-r from-[#62A7EA] to-[#F7EA1E] transition-all duration-500"
                     style={{ width: `${overallPct}%` }}
                   />
                 </div>
-                <p className="mt-2.5 text-xs text-indigo-100/90">
+                <p className="mt-2.5 text-xs text-[#DBEAFE]">
                   {completedCount} / {totalQuestions} வினாக்கள் நிறைவு
                 </p>
               </div>

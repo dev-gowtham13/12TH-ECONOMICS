@@ -4,28 +4,52 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: '#F8FAFC',
-        sidebar: {
-          DEFAULT: '#111827',
-          hover: '#1F2937',
-          border: '#1F2937',
+        // Core Visual Identity Palette
+        glacier: {
+          DEFAULT: '#62A7EA',
+          dark: '#3B82CE',
+          light: '#93C5FD',
+          soft: '#EFF6FF',
+          border: '#BFDBFE',
+        },
+        navy: {
+          DEFAULT: '#0C1B48',
+          light: '#162A66',
+          dark: '#081233',
+          hover: '#172C6B',
+          border: '#1E3578',
           muted: '#94A3B8',
         },
+        lemon: {
+          DEFAULT: '#F7EA1E',
+          dark: '#D4C308',
+          soft: '#FEFCE8',
+          border: '#FEF08A',
+        },
+        canvas: '#EFF6FF',
+        surface: '#FFFFFF',
+        heading: '#0C1B48',
+        subtle: '#475569',
+        line: '#DBEAFE',
+
+        // Semantic tokens mapped to the new palette (no purple!)
+        sidebar: {
+          DEFAULT: '#0C1B48',
+          hover: '#162A66',
+          border: '#1E3578',
+          muted: '#93C5FD',
+        },
         brand: {
-          DEFAULT: '#6366F1',
-          dark: '#4F46E5',
-          soft: '#EEF2FF',
-          border: '#C7D2FE',
+          DEFAULT: '#62A7EA',
+          dark: '#2563EB',
+          soft: '#EFF6FF',
+          border: '#BFDBFE',
         },
         accent: {
-          DEFAULT: '#8B5CF6',
-          dark: '#7C3AED',
-          soft: '#F5F3FF',
+          DEFAULT: '#0C1B48',
+          dark: '#081233',
+          soft: '#EFF6FF',
         },
-        heading: '#111827',
-        subtle: '#64748B',
-        line: '#E2E8F0',
-        surface: '#FFFFFF',
         success: {
           DEFAULT: '#10B981',
           dark: '#059669',
@@ -34,7 +58,7 @@ export default {
         },
         warning: {
           DEFAULT: '#F59E0B',
-          dark: '#D97706',
+          dark: '#B45309',
           soft: '#FFFBEB',
           border: '#FDE68A',
         },
@@ -44,15 +68,16 @@ export default {
           soft: '#FEF2F2',
           border: '#FECACA',
         },
-        // Backwards-compatible semantic aliases so existing components keep working seamlessly
-        paper: '#F8FAFC',
-        border: '#E2E8F0',
-        ink: '#111827',
-        muted: '#64748B',
+
+        // Legacy compatibility aliases
+        paper: '#EFF6FF',
+        border: '#DBEAFE',
+        ink: '#0C1B48',
+        muted: '#475569',
         teal: {
-          DEFAULT: '#6366F1',
-          dark: '#4F46E5',
-          soft: '#EEF2FF',
+          DEFAULT: '#62A7EA',
+          dark: '#2563EB',
+          soft: '#EFF6FF',
         },
         ok: {
           DEFAULT: '#10B981',
@@ -63,8 +88,8 @@ export default {
           soft: '#FEF2F2',
         },
         imp: {
-          DEFAULT: '#D97706',
-          soft: '#FFFBEB',
+          DEFAULT: '#854D0E',
+          soft: '#FEFCE8',
         },
       },
       fontFamily: {
@@ -72,9 +97,9 @@ export default {
         serif: ['"Noto Serif Tamil"', '"Noto Sans Tamil"', 'Georgia', 'serif'],
       },
       boxShadow: {
-        card: '0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.04)',
-        'card-hover': '0 4px 12px rgba(15, 23, 42, 0.06), 0 12px 28px rgba(99, 102, 241, 0.09)',
-        brand: '0 6px 20px rgba(99, 102, 241, 0.25)',
+        card: '0 1px 3px rgba(12, 27, 72, 0.05), 0 6px 20px rgba(12, 27, 72, 0.04)',
+        'card-hover': '0 6px 16px rgba(12, 27, 72, 0.08), 0 14px 32px rgba(98, 167, 234, 0.16)',
+        brand: '0 6px 20px rgba(98, 167, 234, 0.35)',
       },
       keyframes: {
         'fade-up': {

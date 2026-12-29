@@ -237,7 +237,7 @@ export function SmartTwoMarkBatch({
               type="checkbox"
               checked={importantOnly}
               onChange={(e) => setImportantOnly(e.target.checked)}
-              className="h-3.5 w-3.5 accent-[#6366F1]"
+              className="h-3.5 w-3.5 accent-[#0C1B48]"
             />
             முக்கியம் மட்டும்
           </label>

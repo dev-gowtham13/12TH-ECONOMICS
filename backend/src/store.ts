@@ -17,6 +17,8 @@ export function readDb(): Database {
     chapters: Array.isArray(parsed.chapters) ? parsed.chapters : [],
     questions: Array.isArray(parsed.questions) ? parsed.questions : [],
     reports: Array.isArray(parsed.reports) ? parsed.reports : [],
+    users: Array.isArray(parsed.users) ? parsed.users : [],
+    resetTokens: Array.isArray(parsed.resetTokens) ? parsed.resetTokens : [],
     studentProgress:
       parsed.studentProgress && typeof parsed.studentProgress === 'object'
         ? parsed.studentProgress

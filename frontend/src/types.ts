@@ -76,10 +76,27 @@ export interface TwoMarkSmartState {
   testHistory: FillBlankAttempt[];
 }
 
+export interface StudyStreaks {
+  currentStreak: number;
+  longestStreak: number;
+  lastStudyDate: string;
+  dailyCounts: Record<string, number>;
+}
+
+export interface AuthUser {
+  id: string;
+  fullName: string;
+  email: string;
+  provider: 'email' | 'google' | 'supabase';
+  avatarUrl?: string;
+  createdAt: string;
+}
+
 export interface SmartLearningState {
   studentId: string;
   studentName: string;
   oneMark: OneMarkSmartState;
   twoMark: TwoMarkSmartState;
+  streaks?: StudyStreaks;
   updatedAt: string;
 }

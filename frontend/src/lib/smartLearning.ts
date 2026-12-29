@@ -4,6 +4,7 @@ import type {
   ReadingStages,
   SmartLearningState,
   StudentProfile,
+  StudyStreaks,
   TwoMarkSmartState,
 } from '../types';
 import {
@@ -15,18 +16,93 @@ import {
   saveProgress,
   type ProgressMap,
 } from './progress';
+import { isSupabaseConfigured, supabase } from './supabase';
 
 const STUDENTS_LIST_KEY = 'tn12_econ_students_v1';
 const ACTIVE_STUDENT_KEY = 'tn12_econ_active_student_v1';
 const SMART_PREFIX = 'tn12_econ_smart_v1_';
 const PROGRESS_PREFIX = 'tn12_econ_progress_student_v1_';
 const BOOKMARKS_PREFIX = 'tn12_econ_bookmarks_student_v1_';
+const AUTH_TOKEN_KEY = 'tn12_econ_auth_token_v1';
 
 const DEFAULT_PROD_API_URL = 'https://12-th-economics-2567.vercel.app';
 const apiBaseUrl = (
   import.meta.env.VITE_API_URL?.trim() ||
-  (import.meta.env.PROD ? DEFAULT_PROD_API_URL : '')
+  (import.meta.env.PROD ? DEFAULT_PROD_API_URL : 'http://127.0.0.1:4000')
 ).replace(/\/+$/, '');
+
+export function getAuthApiBaseUrl(): string {
+  return apiBaseUrl;
+}
+
+export function getAuthToken(): string | null {
+  try {
+    return (
+      window.localStorage.getItem(AUTH_TOKEN_KEY) ||
+      window.sessionStorage.getItem(AUTH_TOKEN_KEY) ||
+      null
+    );
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string, rememberMe = true): void {
+  try {
+    window.localStorage.removeItem(AUTH_TOKEN_KEY);
+    window.sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    if (rememberMe) {
+      window.localStorage.setItem(AUTH_TOKEN_KEY, token);
+    } else {
+      window.sessionStorage.setItem(AUTH_TOKEN_KEY, token);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function clearAuthToken(): void {
+  try {
+    window.localStorage.removeItem(AUTH_TOKEN_KEY);
+    window.sessionStorage.removeItem(AUTH_TOKEN_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function defaultStreaks(): StudyStreaks {
+  return {
+    currentStreak: 0,
+    longestStreak: 0,
+    lastStudyDate: '',
+    dailyCounts: {},
+  };
+}
+
+function bumpTodayStreak(prev?: StudyStreaks): StudyStreaks {
+  const base = prev ? { ...prev, dailyCounts: { ...(prev.dailyCounts || {}) } } : defaultStreaks();
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+  const yesterdayDate = new Date(now);
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+  const yesterday = `${yesterdayDate.getFullYear()}-${String(
+    yesterdayDate.getMonth() + 1
+  ).padStart(2, '0')}-${String(yesterdayDate.getDate()).padStart(2, '0')}`;
+
+  base.dailyCounts[today] = (base.dailyCounts[today] || 0) + 1;
+  if (base.lastStudyDate === today) {
+    base.currentStreak = Math.max(1, base.currentStreak);
+  } else if (base.lastStudyDate === yesterday) {
+    base.currentStreak = base.currentStreak + 1;
+  } else {
+    base.currentStreak = 1;
+  }
+  base.longestStreak = Math.max(base.longestStreak, base.currentStreak);
+  base.lastStudyDate = today;
+  return base;
+}
 
 function defaultOneMark(): OneMarkSmartState {
   return {
@@ -145,6 +221,31 @@ export function switchStudentProfile(studentId: string): void {
   window.dispatchEvent(new Event('tn12-student-switched'));
 }
 
+export function bindAuthenticatedStudent(userId: string, fullName: string): void {
+  const cleanName = fullName.trim() || 'மாணவர்';
+  const profiles = listStudentProfiles();
+  const existing = profiles.find((p) => p.id === userId);
+  if (!existing) {
+    saveStudentProfiles([
+      ...profiles,
+      { id: userId, name: cleanName, createdAt: new Date().toISOString() },
+    ]);
+  } else if (existing.name !== cleanName) {
+    saveStudentProfiles(
+      profiles.map((p) => (p.id === userId ? { ...p, name: cleanName } : p))
+    );
+  }
+  if (getActiveStudentId() !== userId) {
+    switchStudentProfile(userId);
+  } else {
+    const prefs = loadPrefs();
+    if (prefs.studentName !== cleanName) {
+      savePrefs({ ...prefs, studentName: cleanName });
+      window.dispatchEvent(new Event('tn12-prefs-updated'));
+    }
+  }
+}
+
 export function loadSmartLearningState(studentId = getActiveStudentId()): SmartLearningState {
   const profiles = listStudentProfiles();
   const profile = profiles.find((p) => p.id === studentId);
@@ -153,6 +254,7 @@ export function loadSmartLearningState(studentId = getActiveStudentId()): SmartL
     studentName: profile?.name || loadPrefs().studentName || 'மாணவர் 1',
     oneMark: defaultOneMark(),
     twoMark: defaultTwoMark(),
+    streaks: defaultStreaks(),
     updatedAt: new Date().toISOString(),
   };
 
@@ -171,6 +273,7 @@ export function loadSmartLearningState(studentId = getActiveStudentId()): SmartL
         ...defaultTwoMark(),
         ...(parsed.twoMark ?? {}),
       },
+      streaks: parsed.streaks ?? fallback.streaks,
       updatedAt: parsed.updatedAt || fallback.updatedAt,
     };
   } catch {
@@ -181,6 +284,7 @@ export function loadSmartLearningState(studentId = getActiveStudentId()): SmartL
 export function saveSmartLearningState(state: SmartLearningState): void {
   const next: SmartLearningState = {
     ...state,
+    streaks: bumpTodayStreak(state.streaks),
     updatedAt: new Date().toISOString(),
   };
   try {
@@ -200,19 +304,45 @@ export function saveSmartLearningState(state: SmartLearningState): void {
     // ignore
   }
 
-  // Best-effort background sync to backend if configured
-  if (apiBaseUrl) {
+  // Sync to Supabase if configured
+  if (isSupabaseConfigured && supabase) {
+    void supabase
+      .from('student_learning_progress')
+      .upsert(
+        {
+          user_id: next.studentId,
+          student_name: next.studentName,
+          progress_map: loadProgress(),
+          bookmarks: loadBookmarks(),
+          one_mark: next.oneMark,
+          two_mark: next.twoMark,
+          streaks: next.streaks,
+          updated_at: next.updatedAt,
+        },
+        { onConflict: 'user_id' }
+      )
+      .then(() => undefined, () => undefined);
+    return;
+  }
+
+  // Best-effort background sync to authenticated Express backend
+  const token = getAuthToken();
+  if (apiBaseUrl && token) {
     void fetch(
       `${apiBaseUrl}/api/student/${encodeURIComponent(next.studentId)}/learning`,
       {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
           studentName: next.studentName,
           progressMap: loadProgress(),
           bookmarks: loadBookmarks(),
           oneMark: next.oneMark,
           twoMark: next.twoMark,
+          streaks: next.streaks,
         }),
       }
     ).catch(() => {
@@ -225,11 +355,52 @@ export async function hydrateSmartLearningFromServer(
   studentId = getActiveStudentId()
 ): Promise<SmartLearningState> {
   const local = loadSmartLearningState(studentId);
-  if (!apiBaseUrl) return local;
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('student_learning_progress')
+        .select('*')
+        .eq('user_id', studentId)
+        .maybeSingle();
+      if (!error && data) {
+        const remoteUpdated = Date.parse((data.updated_at as string) || '');
+        const localUpdated = Date.parse(local.updatedAt || '');
+        if (
+          Number.isFinite(remoteUpdated) &&
+          (!Number.isFinite(localUpdated) || remoteUpdated > localUpdated)
+        ) {
+          const merged: SmartLearningState = {
+            studentId,
+            studentName: (data.student_name as string) || local.studentName,
+            oneMark: { ...defaultOneMark(), ...((data.one_mark as OneMarkSmartState) ?? {}) },
+            twoMark: { ...defaultTwoMark(), ...((data.two_mark as TwoMarkSmartState) ?? {}) },
+            streaks: (data.streaks as StudyStreaks) ?? local.streaks,
+            updatedAt: (data.updated_at as string) || local.updatedAt,
+          };
+          if (data.progress_map) saveProgress(data.progress_map as ProgressMap);
+          if (Array.isArray(data.bookmarks)) saveBookmarks(data.bookmarks as string[]);
+          window.localStorage.setItem(`${SMART_PREFIX}${studentId}`, JSON.stringify(merged));
+          return merged;
+        }
+      }
+    } catch {
+      // Ignore network error
+    }
+    return local;
+  }
+
+  const token = getAuthToken();
+  if (!apiBaseUrl || !token) return local;
 
   try {
     const res = await fetch(
-      `${apiBaseUrl}/api/student/${encodeURIComponent(studentId)}/learning`
+      `${apiBaseUrl}/api/student/${encodeURIComponent(studentId)}/learning`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
     );
     if (!res.ok) return local;
     const payload = (await res.json()) as {
@@ -237,6 +408,7 @@ export async function hydrateSmartLearningFromServer(
         | (SmartLearningState & {
             progressMap?: ProgressMap;
             bookmarks?: string[];
+            streaks?: StudyStreaks;
           })
         | null;
     };
@@ -253,6 +425,7 @@ export async function hydrateSmartLearningFromServer(
         studentName: payload.state.studentName || local.studentName,
         oneMark: { ...defaultOneMark(), ...(payload.state.oneMark ?? {}) },
         twoMark: { ...defaultTwoMark(), ...(payload.state.twoMark ?? {}) },
+        streaks: payload.state.streaks ?? local.streaks,
         updatedAt: payload.state.updatedAt,
       };
       if (payload.state.progressMap) {

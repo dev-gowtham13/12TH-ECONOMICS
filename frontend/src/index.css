@@ -17,8 +17,8 @@ html[data-font-size='lg'] {
 @layer base {
   html {
     font-family: 'Noto Sans Tamil', 'Inter', system-ui, -apple-system, sans-serif;
-    background-color: #f8fafc;
-    color: #111827;
+    background-color: #eff6ff;
+    color: #0c1b48;
     scroll-behavior: smooth;
   }
 
@@ -45,16 +45,16 @@ html[data-font-size='lg'] {
 
 .card-surface {
   background-color: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dbeafe;
   border-radius: 16px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 1px 3px rgba(12, 27, 72, 0.05), 0 6px 20px rgba(12, 27, 72, 0.04);
 }
 
 .card-interactive {
   background-color: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #dbeafe;
   border-radius: 16px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 1px 3px rgba(12, 27, 72, 0.05), 0 6px 20px rgba(12, 27, 72, 0.04);
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 180ms ease,
     border-color 180ms ease;
@@ -62,20 +62,20 @@ html[data-font-size='lg'] {
 
 .card-interactive:hover {
   transform: translateY(-2px);
-  border-color: #c7d2fe;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06), 0 12px 28px rgba(99, 102, 241, 0.09);
+  border-color: #62a7ea;
+  box-shadow: 0 6px 16px rgba(12, 27, 72, 0.08), 0 14px 32px rgba(98, 167, 234, 0.16);
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  background: linear-gradient(135deg, #62a7ea 0%, #3b82ce 100%);
   color: #ffffff;
-  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.28);
+  box-shadow: 0 4px 14px rgba(98, 167, 234, 0.35);
   transition: transform 140ms ease, box-shadow 160ms ease, filter 160ms ease;
 }
 
 .btn-primary:hover:not(:disabled) {
   filter: brightness(1.04);
-  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.36);
+  box-shadow: 0 6px 20px rgba(98, 167, 234, 0.45);
 }
 
 .btn-primary:active:not(:disabled) {
@@ -101,7 +101,7 @@ html[data-font-size='lg'] {
 }
 
 .skeleton {
-  background: linear-gradient(90deg, #eef2f7 25%, #f8fafc 50%, #eef2f7 75%);
+  background: linear-gradient(90deg, #e0edff 25%, #eff6ff 50%, #e0edff 75%);
   background-size: 200% 100%;
   animation: shimmer 1.6s linear infinite;
 }

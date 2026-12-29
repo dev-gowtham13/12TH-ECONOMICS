@@ -98,7 +98,7 @@ export function UnitSelector({
                 type="checkbox"
                 checked={checked}
                 onChange={() => toggleUnit(ch.id)}
-                className="mt-1 h-4 w-4 shrink-0 accent-[#6366F1]"
+                className="mt-1 h-4 w-4 shrink-0 accent-[#0C1B48]"
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 
 const COLORS = [
-  '#6366F1', // indigo
-  '#8B5CF6', // violet
+  '#62A7EA', // glacier blue
+  '#0C1B48', // deep navy
+  '#F7EA1E', // lemon yellow
   '#10B981', // emerald
-  '#F59E0B', // amber
-  '#EC4899', // pink
   '#38BDF8', // sky
+  '#F59E0B', // amber
 ];
 
 const GREETINGS = [

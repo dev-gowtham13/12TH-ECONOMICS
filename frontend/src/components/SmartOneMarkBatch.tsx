@@ -241,7 +241,7 @@ export function SmartOneMarkBatch({
                 setRoundIdx(0);
                 setRoundAnswers({});
               }}
-              className="h-3.5 w-3.5 accent-[#6366F1]"
+              className="h-3.5 w-3.5 accent-[#0C1B48]"
             />
             முக்கியம் மட்டும்
           </label>
