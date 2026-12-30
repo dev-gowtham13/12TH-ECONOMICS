@@ -143,7 +143,7 @@ export default function LoginPage() {
           whileTap={{ scale: 0.99 }}
           type="submit"
           disabled={submitting}
-          className="w-full btn-primary py-2.5 text-sm flex items-center justify-center gap-2 disabled:opacity-60"
+          className="w-full rounded-xl bg-gradient-to-r from-[#5EA6EE] to-[#2B7DE0] py-3 text-sm font-bold text-white shadow-lg shadow-[#62A7EA]/35 hover:from-[#4C98E8] hover:to-[#1F6FD3] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
         >
           {submitting ? (
             <>
