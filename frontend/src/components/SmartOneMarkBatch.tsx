@@ -11,6 +11,7 @@ import {
   Trophy,
   XCircle,
 } from 'lucide-react';
+import { BadgeJourneyPanel } from './BadgeJourneyPanel';
 import { CelebrationPopper } from './CelebrationPopper';
 import { UnitSelector } from './UnitSelector';
 import {
@@ -332,85 +333,22 @@ export function SmartOneMarkBatch({
         </button>
       </div>
 
-      {/* Sequential Badge Lock Grid */}
+      {/* Gamified Badge Journey (replaces cluttered 44-card grid) */}
       {stage !== 'units' && pool.length > 0 && (
-        <div className="card-surface p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-bold uppercase tracking-wide text-[#0C1B48]">
-              தொகுதி நிலைகள் (Badge Lock System)
-            </p>
-            <span className="text-xs font-semibold text-subtle">
-              நிறைவுற்றவை: {completedBatchesSet.size} / {totalBatches}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
-            {Array.from({ length: totalBatches }, (_, idx) => {
-              const startNum = idx * BATCH_SIZE + 1;
-              const endNum = Math.min((idx + 1) * BATCH_SIZE, pool.length);
-              const isCompleted = completedBatchesSet.has(idx);
-              const isLocked = idx > unlockedBatchIndex;
-              const isActive = idx === safeBatchIndex;
-
-              const latestForBadge = (
-                smartState.oneMark.attemptHistory ?? []
-              ).find((a) => a.batchIndex === idx);
-              const draftForBadge =
-                smartState.oneMark.draftAnswers?.[String(idx)] ?? {};
-              const draftCount = Object.keys(draftForBadge).length;
-              const batchLen = endNum - startNum + 1;
-
-              let cardCls =
-                'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed opacity-75';
-              if (isCompleted) {
-                cardCls = isActive
-                  ? 'border-emerald-500 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-400/40'
-                  : 'border-emerald-300 bg-emerald-50/70 text-emerald-800 hover:border-emerald-400';
-              } else if (!isLocked) {
-                cardCls = isActive
-                  ? 'border-[#62A7EA] bg-[#EFF6FF] text-[#0C1B48] ring-2 ring-[#62A7EA]/40 shadow-sm'
-                  : 'border-[#62A7EA]/60 bg-white text-[#0C1B48] hover:bg-[#EFF6FF]';
-              }
-
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  disabled={isLocked}
-                  onClick={() => handleSelectBadge(idx)}
-                  aria-label={`Badge ${idx + 1}: வினாக்கள் ${startNum} முதல் ${endNum}`}
-                  className={`flex flex-col items-start rounded-xl border p-3 text-left transition-all ${cardCls}`}
-                >
-                  <div className="flex w-full items-center justify-between gap-1">
-                    <span className="text-xs font-extrabold">
-                      Badge {idx + 1}
-                    </span>
-                    {isCompleted ? (
-                      <Trophy className="h-4 w-4 text-emerald-600 shrink-0" />
-                    ) : isLocked ? (
-                      <Lock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                    ) : (
-                      <span className="h-2.5 w-2.5 rounded-full bg-[#62A7EA]" />
-                    )}
-                  </div>
-                  <span className="mt-1 text-[11px] font-medium opacity-85">
-                    வினா {startNum}–{endNum}
-                  </span>
-                  <span className="mt-1.5 text-[10px] font-bold">
-                    {isCompleted
-                      ? `${batchLen}/${batchLen} வெற்றி`
-                      : isLocked
-                      ? 'பூட்டப்பட்டது'
-                      : draftCount > 0
-                      ? `${draftCount}/${batchLen} பதிலளிப்பு`
-                      : latestForBadge
-                      ? `முந்தையது: ${latestForBadge.score}/${latestForBadge.total}`
-                      : 'திறந்துள்ளது'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <BadgeJourneyPanel
+          totalBatches={totalBatches}
+          totalQuestions={pool.length}
+          batchSize={BATCH_SIZE}
+          safeBatchIndex={safeBatchIndex}
+          unlockedBatchIndex={unlockedBatchIndex}
+          completedBatchesSet={completedBatchesSet}
+          answeredCountInCurrent={answeredCount}
+          currentBatchLength={currentBatchQuestions.length}
+          draftAnswers={smartState.oneMark.draftAnswers ?? {}}
+          attemptHistory={smartState.oneMark.attemptHistory ?? []}
+          onSelectBadge={handleSelectBadge}
+          onContinueLearning={() => setStage('quiz')}
+        />
       )}
 
       {stage === 'units' && (
