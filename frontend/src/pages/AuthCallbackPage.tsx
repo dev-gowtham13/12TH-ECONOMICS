@@ -25,13 +25,15 @@ export default function AuthCallbackPage() {
       }
 
       if (token) {
+        // Clear token from URL hash immediately
+        window.history.replaceState(null, '', window.location.pathname);
         try {
           await completeOAuthToken(token);
           if (active) navigate('/', { replace: true });
         } catch (err) {
           if (active) {
             setError(
-              err instanceof Error ? err.message : 'Google உள்நுழைவு சரிபார்க்க முடியவில்லை.'
+              err instanceof Error ? err.message : 'Google உள்நுழைவு அமர்வு சரிபார்க்க முடியவில்லை.'
             );
           }
         }

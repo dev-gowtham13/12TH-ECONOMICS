@@ -95,13 +95,21 @@ export interface StudentTokenPayload {
   role: 'student';
   userId: string;
   email: string;
+  fullName?: string;
+  provider?: 'email' | 'google';
+  avatarUrl?: string;
   exp: number;
 }
 
 export function signStudentToken(
   userId: string,
   email: string,
-  rememberMe = true
+  rememberMe = true,
+  profile?: {
+    fullName?: string;
+    provider?: 'email' | 'google';
+    avatarUrl?: string;
+  }
 ): string {
   const ttl = rememberMe ? STUDENT_TOKEN_TTL_MS : SHORT_SESSION_TTL_MS;
   const payload = Buffer.from(
@@ -109,6 +117,9 @@ export function signStudentToken(
       role: 'student',
       userId,
       email,
+      fullName: profile?.fullName,
+      provider: profile?.provider,
+      avatarUrl: profile?.avatarUrl,
       exp: Date.now() + ttl,
     } satisfies StudentTokenPayload)
   ).toString('base64url');

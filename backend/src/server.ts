@@ -170,7 +170,11 @@ app.post('/api/auth/register', (req: Request, res: Response) => {
   };
 
   writeDb({ ...db, users: [...db.users, user] });
-  const token = signStudentToken(user.id, user.email, true);
+  const token = signStudentToken(user.id, user.email, true, {
+    fullName: user.fullName,
+    provider: user.provider,
+    avatarUrl: user.avatarUrl,
+  });
   res.status(201).json({ token, user: sanitizeUser(user) });
 });
 
@@ -207,13 +211,32 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
     return;
   }
 
-  const token = signStudentToken(user.id, user.email, Boolean(rememberMe));
+  const token = signStudentToken(user.id, user.email, Boolean(rememberMe), {
+    fullName: user.fullName,
+    provider: user.provider,
+    avatarUrl: user.avatarUrl,
+  });
   res.json({ token, user: sanitizeUser(user) });
 });
 
 app.get('/api/auth/me', requireStudent, (req: AuthenticatedRequest, res: Response) => {
   const db = readDb();
-  const user = db.users.find((u) => u.id === req.student?.userId);
+  let user = db.users.find((u) => u.id === req.student?.userId);
+  if (!user && req.student) {
+    // Re-hydrate verified student on stateless/serverless instances (e.g. Vercel)
+    user = {
+      id: req.student.userId,
+      fullName:
+        req.student.fullName?.trim() ||
+        req.student.email.split('@')[0] ||
+        'மாணவர்',
+      email: req.student.email,
+      provider: req.student.provider === 'google' ? 'google' : 'email',
+      avatarUrl: req.student.avatarUrl,
+      createdAt: new Date().toISOString(),
+    };
+    writeDb({ ...db, users: [...db.users, user] });
+  }
   if (!user) {
     res.status(404).json({ error: 'Student account not found.' });
     return;
@@ -405,8 +428,13 @@ app.get('/api/auth/google/callback', async (req: Request, res: Response) => {
     const db = readDb();
     let user = db.users.find((u) => u.email.toLowerCase() === email);
     if (!user) {
+      const stableHash = crypto
+        .createHash('sha256')
+        .update(email)
+        .digest('hex')
+        .slice(0, 12);
       user = {
-        id: `stu-${crypto.randomUUID().slice(0, 12)}`,
+        id: `stu-${stableHash}`,
         fullName: profile.name?.trim() || email.split('@')[0],
         email,
         provider: 'google',
@@ -428,7 +456,11 @@ app.get('/api/auth/google/callback', async (req: Request, res: Response) => {
       writeDb({ ...db, users: updatedUsers });
     }
 
-    const studentToken = signStudentToken(user.id, user.email, true);
+    const studentToken = signStudentToken(user.id, user.email, true, {
+      fullName: user.fullName,
+      provider: 'google',
+      avatarUrl: user.avatarUrl || profile.picture,
+    });
     res.redirect(
       `${frontendUrl}/auth/callback#token=${encodeURIComponent(studentToken)}`
     );
