@@ -5608,5 +5608,17 @@
       "sort_order": 2
     }
   ],
-  "reports": []
+  "reports": [],
+  "users": [
+    {
+      "id": "stu-98c54fb6f9ce",
+      "fullName": "Gowtham Gowtham",
+      "email": "gowthamgowtham61743@gmail.com",
+      "provider": "google",
+      "avatarUrl": "https://lh3.googleusercontent.com/a/ACg8ocLxzSKrdMldiUGN_6-CftKw4zAl1muse7wk2O0JuTI9lSf_EA=s96-c",
+      "createdAt": "2027-01-01T16:27:12.358Z"
+    }
+  ],
+  "resetTokens": [],
+  "studentProgress": {}
 }
