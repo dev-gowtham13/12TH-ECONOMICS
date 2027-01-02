@@ -1,23 +1,28 @@
+import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { BugDrop } from '@bugdrop-js/react';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
-import { HomePage } from './pages/HomePage';
-import { ChaptersPage } from './pages/ChaptersPage';
-import { MaterialsPage } from './pages/MaterialsPage';
-import { MarkPracticePage } from './pages/MarkPracticePage';
-import { PracticeTestPage } from './pages/PracticeTestPage';
-import { BookmarksPage } from './pages/BookmarksPage';
-import { ProgressPage } from './pages/ProgressPage';
-import { SettingsPage } from './pages/SettingsPage';
-import { StudyPage } from './pages/StudyPage';
-import { AdminPage } from './pages/AdminPage';
+import { AppLayout } from './components/AppLayout';
 import LoginPage from './pages/LoginPage';
 import SignupPage from './pages/SignupPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import AuthCallbackPage from './pages/AuthCallbackPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { ChaptersPage } from './pages/ChaptersPage';
+import { QuestionsPage } from './pages/QuestionsPage';
+import { LearningSetupPage } from './pages/LearningSetupPage';
+import { LearningSessionPage } from './pages/LearningSessionPage';
+import { LearningResultsPage } from './pages/LearningResultsPage';
+import { RealExamSetupPage } from './pages/RealExamSetupPage';
+import { RealExamInstructionsPage } from './pages/RealExamInstructionsPage';
+import { RealExamTakePage } from './pages/RealExamTakePage';
+import { RealExamResultsPage } from './pages/RealExamResultsPage';
+import { ExamHistoryPage } from './pages/ExamHistoryPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { AdminPage } from './pages/AdminPage';
 
 const bugdropEndpoint = import.meta.env.VITE_BUGDROP_ENDPOINT?.trim() ?? '';
 const bugdropProjectKey =
@@ -25,6 +30,12 @@ const bugdropProjectKey =
 const isBugDropConfigured =
   Boolean(bugdropEndpoint) &&
   !bugdropEndpoint.includes('your-bugdrop-server.vercel.app');
+
+const withLayout = (node: ReactNode) => (
+  <ProtectedRoute>
+    <AppLayout>{node}</AppLayout>
+  </ProtectedRoute>
+);
 
 export default function App() {
   return (
@@ -37,80 +48,30 @@ export default function App() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/auth/callback" element={<AuthCallbackPage />} />
 
+          <Route path="/dashboard" element={withLayout(<DashboardPage />)} />
+          <Route path="/chapters" element={withLayout(<ChaptersPage />)} />
+          <Route path="/questions" element={withLayout(<QuestionsPage />)} />
+          <Route path="/learning/setup" element={withLayout(<LearningSetupPage />)} />
+          <Route path="/learning/session/:sessionId" element={withLayout(<LearningSessionPage />)} />
+          <Route path="/learning/results/:sessionId" element={withLayout(<LearningResultsPage />)} />
+          <Route path="/exam/setup" element={withLayout(<RealExamSetupPage />)} />
+          <Route path="/exam/instructions" element={withLayout(<RealExamInstructionsPage />)} />
+          {/* Full-screen isolated Real Exam portal (no sidebar) */}
           <Route
-            path="/"
+            path="/exam/take/:examId"
             element={
               <ProtectedRoute>
-                <HomePage />
+                <RealExamTakePage />
               </ProtectedRoute>
             }
           />
-          <Route
-            path="/chapters"
-            element={
-              <ProtectedRoute>
-                <ChaptersPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/materials"
-            element={
-              <ProtectedRoute>
-                <MaterialsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/practice/:mark"
-            element={
-              <ProtectedRoute>
-                <MarkPracticePage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/tests"
-            element={
-              <ProtectedRoute>
-                <PracticeTestPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/bookmarks"
-            element={
-              <ProtectedRoute>
-                <BookmarksPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/progress"
-            element={
-              <ProtectedRoute>
-                <ProgressPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/settings"
-            element={
-              <ProtectedRoute>
-                <SettingsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/chapter/:id"
-            element={
-              <ProtectedRoute>
-                <StudyPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route path="/admin" element={<AdminPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="/exam/results/:examId" element={withLayout(<RealExamResultsPage />)} />
+          <Route path="/history" element={withLayout(<ExamHistoryPage />)} />
+          <Route path="/profile" element={withLayout(<ProfilePage />)} />
+          <Route path="/admin" element={withLayout(<AdminPage />)} />
+
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
 
         {isBugDropConfigured && (
@@ -119,12 +80,12 @@ export default function App() {
             projectKey={bugdropProjectKey}
             position="bottom-right"
             theme="light"
-            accentColor="#62A7EA"
-            buttonLabel="பிழை தெரிவி"
-            dialogTitle="பிழை அல்லது கருத்து தெரிவி"
-            dialogSubtitle="ஏதேனும் பிழை அல்லது யோசனை இருந்தால் இங்கே பகிரவும்."
-            successTitle="நன்றி! தகவல் கிடைத்தது"
-            successMessage="உங்கள் கருத்தைப் பெற்றோம்; விரைவில் சரிசெய்வோம்."
+            accentColor="#B79E7E"
+            buttonLabel="Report Issue"
+            dialogTitle="Report an Issue or Feedback"
+            dialogSubtitle="Share any bug or suggestion to help us improve."
+            successTitle="Thank you! Feedback received"
+            successMessage="We have received your message and will review it shortly."
             showBranding={false}
           />
         )}

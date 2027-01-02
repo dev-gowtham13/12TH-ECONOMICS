@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import AuthLayout from '../components/AuthLayout';
@@ -6,36 +6,46 @@ import { useAuth } from '../context/AuthContext';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 export default function AuthCallbackPage() {
-  const { completeOAuthToken } = useAuth();
+  const { user, completeOAuthToken } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  const handledRef = useRef(false);
 
   useEffect(() => {
-    let active = true;
+    // If already signed in, go straight to dashboard
+    if (user) {
+      navigate('/dashboard', { replace: true });
+      return;
+    }
+
+    // Prevent React StrictMode double-invocation from clearing the hash before reading it
+    if (handledRef.current) return;
+    handledRef.current = true;
 
     async function handleCallback() {
       const hash = window.location.hash.replace(/^#/, '');
-      const params = new URLSearchParams(hash);
-      const token = params.get('token');
-      const errParam = params.get('error');
+      const hashParams = new URLSearchParams(hash);
+      const searchParams = new URLSearchParams(window.location.search);
+
+      const token = hashParams.get('token') || searchParams.get('token');
+      const errParam = hashParams.get('error') || searchParams.get('error');
 
       if (errParam) {
-        if (active) setError(errParam);
+        setError(errParam);
         return;
       }
 
       if (token) {
-        // Clear token from URL hash immediately
         window.history.replaceState(null, '', window.location.pathname);
         try {
           await completeOAuthToken(token);
-          if (active) navigate('/', { replace: true });
+          navigate('/dashboard', { replace: true });
         } catch (err) {
-          if (active) {
-            setError(
-              err instanceof Error ? err.message : 'Google உள்நுழைவு அமர்வு சரிபார்க்க முடியவில்லை.'
-            );
-          }
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to verify Google sign-in session.'
+          );
         }
         return;
       }
@@ -43,28 +53,24 @@ export default function AuthCallbackPage() {
       if (isSupabaseConfigured && supabase) {
         const { data, error: sbErr } = await supabase.auth.getSession();
         if (sbErr || !data.session) {
-          if (active) setError(sbErr?.message || 'OAuth அமர்வு கிடைக்கவில்லை.');
+          setError(sbErr?.message || 'No active OAuth session found.');
           return;
         }
-        if (active) navigate('/', { replace: true });
+        navigate('/dashboard', { replace: true });
         return;
       }
 
-      if (active) {
-        setError('செல்லுபடியாகும் உள்நுழைவு டோக்கன் கிடைக்கவில்லை.');
-      }
+      // No token received (e.g. user refreshed /auth/callback directly) — send cleanly to /login
+      setError('Valid sign-in token was not received. Please sign in again.');
     }
 
     void handleCallback();
-    return () => {
-      active = false;
-    };
-  }, [completeOAuthToken, navigate]);
+  }, [completeOAuthToken, navigate, user]);
 
   return (
     <AuthLayout
-      title="Google உள்நுழைவு"
-      subtitle="உங்கள் கணக்கு பாதுகாப்பாக இணைக்கப்படுகிறது..."
+      title="Google Sign-In"
+      subtitle="Securely connecting your student account..."
     >
       {error ? (
         <div className="space-y-4">
@@ -74,15 +80,15 @@ export default function AuthCallbackPage() {
           </div>
           <Link
             to="/login"
-            className="btn-primary w-full py-2.5 text-sm flex items-center justify-center"
+            className="btn-primary w-full py-3 text-sm font-semibold flex items-center justify-center"
           >
-            உள்நுழைவுப் பக்கத்திற்குத் திரும்பு
+            Back to Sign In
           </Link>
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center py-8 gap-3 text-[#0C1B48]">
-          <Loader2 className="w-7 h-7 animate-spin text-[#62A7EA]" />
-          <p className="text-sm font-semibold">சரிபார்க்கப்படுகிறது...</p>
+        <div className="flex flex-col items-center justify-center py-8 gap-3 text-espresso">
+          <Loader2 className="w-7 h-7 animate-spin text-champagne" />
+          <p className="text-sm font-semibold">Verifying your account...</p>
         </div>
       )}
     </AuthLayout>

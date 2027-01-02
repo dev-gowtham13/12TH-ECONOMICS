@@ -1,261 +1,198 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, BookOpen, Search, Sparkles, X } from 'lucide-react';
-import { AppShell } from '../components/AppShell';
-import { DashboardSkeleton } from '../components/LoadingSkeleton';
-import { fetchHomeData, type HomeData } from '../lib/data';
-import { countGotIt, loadProgress, type ProgressMap } from '../lib/progress';
+import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  BookOpen,
+  CheckSquare,
+  FileText,
+  Play,
+  RotateCcw,
+  Search,
+  Square,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import {
+  createLearningSession,
+  getChaptersWithProgress,
+} from '../services/platformApi';
 
-export function ChaptersPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const initialQuery = searchParams.get('q') ?? '';
-
-  const [data, setData] = useState<HomeData | null>(null);
-  const [loading, setLoading] = useState(true);
+export const ChaptersPage: React.FC = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [search, setSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState(initialQuery);
-  const [importantOnly, setImportantOnly] = useState(false);
-  const [progress] = useState<ProgressMap>(() => loadProgress());
 
-  useEffect(() => {
-    setQuery(searchParams.get('q') ?? '');
-  }, [searchParams]);
+  const chapters = useMemo(() => getChaptersWithProgress(user?.id), [user?.id]);
 
-  useEffect(() => {
-    let active = true;
-    fetchHomeData()
-      .then((res) => {
-        if (active) setData(res);
-      })
-      .catch((err: unknown) => {
-        if (active) {
-          setError(
-            err instanceof Error ? err.message : 'பாடங்களை ஏற்ற முடியவில்லை.'
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const toggle = (id: string) => {
+    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
 
-  const chapters = useMemo(() => {
-    if (!data) return [];
-    const q = query.trim().toLowerCase();
-    return data.chapters.filter((ch) => {
-      if (importantOnly && ch.counts.important === 0) return false;
-      if (!q) return true;
-      return (
-        ch.title_ta.toLowerCase().includes(q) ||
-        String(ch.chapter_no).includes(q) ||
-        `பாடம் ${ch.chapter_no}`.includes(q)
+  const startPractice = (ids: string[], mode: 'standard' | 'incorrect_only' = 'standard') => {
+    setError(null);
+    try {
+      const session = createLearningSession(
+        {
+          chapterIds: ids,
+          questionTypes: ['mcq', 'very_short', 'long'],
+          mode,
+          shuffleMode: 'original',
+        },
+        user?.id
       );
-    });
-  }, [data, query, importantOnly]);
-
-  function handleQueryChange(next: string) {
-    setQuery(next);
-    if (next.trim()) {
-      setSearchParams({ q: next });
-    } else {
-      setSearchParams({});
+      navigate(`/learning/session/${session.id}`);
+    } catch (err) {
+      setError((err as Error).message);
     }
-  }
+  };
+
+  const filtered = chapters.filter(
+    (ch) =>
+      ch.tamil_title.toLowerCase().includes(search.toLowerCase()) ||
+      String(ch.chapter_number).includes(search)
+  );
 
   return (
-    <AppShell breadcrumbCurrent="பாடங்கள்">
-      {loading && <DashboardSkeleton />}
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-espresso">Chapter Selection</h1>
+          <p className="text-sm text-espresso-secondary mt-0.5">
+            All {chapters.length} Class 12 Economics chapters. Practice individually or select multiple chapters together.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => startPractice([], 'standard')}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold btn-primary"
+          >
+            <BookOpen className="w-4 h-4" /> Full Syllabus (All 12)
+          </button>
+          <button
+            onClick={() => startPractice(selected, 'incorrect_only')}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold"
+          >
+            <RotateCcw className="w-4 h-4" /> Incorrect Questions Only
+          </button>
+        </div>
+      </div>
 
       {error && (
-        <div className="rounded-2xl border border-danger-border bg-danger-soft p-5 text-sm font-medium text-danger-dark">
-          பிழை: {error}
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
+          {error}
         </div>
       )}
 
-      {!loading && !error && data && (
-        <div className="animate-fade-up space-y-6">
-          {/* Header & Search */}
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
-                <BookOpen className="h-3.5 w-3.5" />
-                {data.chapters.length} பாடங்கள் · {data.allQuestionIds.length}{' '}
-                வினாக்கள்
-              </div>
-              <h1 className="mt-2.5 text-2xl font-bold text-heading sm:text-[28px]">
-                பாடங்கள் (Chapters)
-              </h1>
-              <p className="mt-1 text-sm text-subtle">
-                ஒவ்வொரு பாடத்திலும் உள்ள 1M MCQ, 2M மற்றும் 5M வினா–விடைகளைப் பயிற்சி செய்.
-              </p>
-            </div>
+      {/* Search & Multi-select Bar */}
+      <div className="card-editorial p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by chapter number or Tamil title..."
+            className="w-full pl-9 pr-4 py-2 rounded-xl border border-sand-border bg-ivory text-sm"
+          />
+        </div>
+        {selected.length > 0 && (
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-espresso">
+              {selected.length} chapter(s) selected
+            </span>
+            <button
+              onClick={() => startPractice(selected)}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5"
+            >
+              <Play className="w-3.5 h-3.5" /> Start Selected
+            </button>
+            <button
+              onClick={() => setSelected([])}
+              className="px-3 py-2 rounded-xl text-espresso-secondary hover:bg-sand-hover text-xs font-semibold"
+            >
+              Clear
+            </button>
+          </div>
+        )}
+      </div>
 
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => handleQueryChange(e.target.value)}
-                  placeholder="பாடத் தலைப்பு / எண் தேடு..."
-                  className="tap-target w-full rounded-xl border border-line bg-white pl-9 pr-9 text-sm text-heading placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15 sm:w-64"
-                />
-                {query && (
+      {/* Chapter Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {filtered.map((ch) => {
+          const isSelected = selected.includes(ch.id);
+          return (
+            <div
+              key={ch.id}
+              className={`card-editorial p-5 flex flex-col justify-between gap-4 border-2 transition-all ${
+                isSelected ? 'border-espresso bg-sand-selected/40' : 'border-sand-border hover:border-champagne'
+              }`}
+            >
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
                   <button
                     type="button"
-                    onClick={() => handleQueryChange('')}
-                    aria-label="Clear search"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-heading"
+                    onClick={() => toggle(ch.id)}
+                    className="inline-flex items-center gap-2 text-xs font-bold text-espresso"
                   >
-                    <X className="h-4 w-4" />
+                    {isSelected ? (
+                      <CheckSquare className="w-4 h-4 text-espresso" />
+                    ) : (
+                      <Square className="w-4 h-4 text-taupe" />
+                    )}
+                    Chapter {ch.chapter_number}
                   </button>
-                )}
+                  <span className="px-2 py-0.5 rounded-full bg-ivory border border-sand-border text-[11px] font-bold text-espresso tabular-nums">
+                    {ch.progress_percent}%
+                  </span>
+                </div>
+
+                <h3 className="font-display text-base font-bold text-espresso leading-snug">
+                  {ch.tamil_title}
+                </h3>
+
+                <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                  <span className="px-2 py-0.5 rounded-md bg-ivory border border-sand-border text-espresso">
+                    1M MCQ: {ch.breakdown.mcq}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-ivory border border-sand-border text-espresso">
+                    2M: {ch.breakdown.very_short}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-ivory border border-sand-border text-espresso">
+                    5M: {ch.breakdown.long}
+                  </span>
+                </div>
+
+                <div>
+                  <div className="w-full h-1.5 bg-sand-selected rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-espresso rounded-full transition-all"
+                      style={{ width: `${ch.progress_percent}%` }}
+                    />
+                  </div>
+                  <div className="text-[11px] text-espresso-secondary mt-1 tabular-nums">
+                    {ch.completed_questions} of {ch.total_questions} mastered
+                  </div>
+                </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setImportantOnly((v) => !v)}
-                className={`press-feedback tap-target inline-flex items-center justify-center gap-1.5 rounded-xl border px-4 text-xs font-semibold ${
-                  importantOnly
-                    ? 'border-warning-border bg-warning-soft text-warning-dark'
-                    : 'border-line bg-white text-subtle hover:border-brand-border hover:text-heading'
-                }`}
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                முக்கியம் மட்டும்
-              </button>
+              <div className="flex items-center gap-2 pt-2 border-t border-sand-border">
+                <button
+                  onClick={() => startPractice([ch.id])}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold btn-primary"
+                >
+                  <Play className="w-3.5 h-3.5" /> Practice
+                </button>
+                <button
+                  onClick={() => navigate(`/questions?chapter=${ch.id}`)}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-sand-border bg-ivory hover:bg-sand-hover text-espresso text-xs font-semibold"
+                >
+                  <FileText className="w-3.5 h-3.5" /> View Qs
+                </button>
+              </div>
             </div>
-          </div>
-
-          {chapters.length === 0 ? (
-            <div className="card-surface p-10 text-center">
-              <p className="text-[15px] font-medium text-subtle">
-                “{query}” என்ற தேடலுக்குப் பொருந்தும் பாடம் கிடைக்கவில்லை.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  handleQueryChange('');
-                  setImportantOnly(false);
-                }}
-                className="btn-primary tap-target mt-4 rounded-xl px-5 text-sm font-semibold"
-              >
-                அனைத்துப் பாடங்களையும் காட்டு
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-              {chapters.map((ch) => {
-                const done = countGotIt(progress, ch.questionIds);
-                const total = ch.counts.total;
-                const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-                const paddedNo = String(ch.chapter_no).padStart(2, '0');
-
-                return (
-                  <div
-                    key={ch.id}
-                    className="card-interactive flex h-full flex-col justify-between p-5 sm:p-6"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-3">
-                        <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand to-accent text-base font-extrabold text-white shadow-sm">
-                          {paddedNo}
-                        </span>
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-bold ${
-                            pct === 100
-                              ? 'bg-success-soft text-success-dark'
-                              : pct > 0
-                              ? 'bg-brand-soft text-brand-dark'
-                              : 'bg-slate-100 text-subtle'
-                          }`}
-                        >
-                          {pct}% நிறைவு
-                        </span>
-                      </div>
-
-                      <h2 className="mt-4 text-[18px] font-bold leading-snug text-heading">
-                        {ch.title_ta}
-                      </h2>
-
-                      <div className="mt-4 grid grid-cols-4 gap-2">
-                        <div className="rounded-xl border border-line bg-slate-50 px-2 py-2 text-center">
-                          <p className="text-sm font-bold text-heading">
-                            {ch.counts['1m']}
-                          </p>
-                          <p className="text-[10px] font-semibold text-subtle">
-                            1M
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-line bg-slate-50 px-2 py-2 text-center">
-                          <p className="text-sm font-bold text-heading">
-                            {ch.counts['2m']}
-                          </p>
-                          <p className="text-[10px] font-semibold text-subtle">
-                            2M
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-line bg-slate-50 px-2 py-2 text-center">
-                          <p className="text-sm font-bold text-heading">
-                            {ch.counts['5m']}
-                          </p>
-                          <p className="text-[10px] font-semibold text-subtle">
-                            5M
-                          </p>
-                        </div>
-                        <div className="rounded-xl border border-warning-border bg-warning-soft/70 px-2 py-2 text-center">
-                          <p className="text-sm font-bold text-warning-dark">
-                            {ch.counts.important}
-                          </p>
-                          <p className="text-[10px] font-semibold text-warning-dark">
-                            முக்கியம்
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-5 space-y-3">
-                      <div>
-                        <div className="mb-1.5 flex items-center justify-between text-xs text-subtle">
-                          <span>முன்னேற்றம்</span>
-                          <span className="font-semibold text-heading">
-                            {done} / {total}
-                          </span>
-                        </div>
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${
-                              pct === 100
-                                ? 'bg-success'
-                                : 'bg-gradient-to-r from-brand to-accent'
-                            }`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      <Link
-                        to={
-                          importantOnly
-                            ? `/chapter/${ch.id}?filter=important`
-                            : `/chapter/${ch.id}`
-                        }
-                        className="btn-primary tap-target flex w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold"
-                      >
-                        {done > 0 ? 'Continue Learning' : 'பயிற்சியைத் தொடங்கு'}
-                        <ArrowRight className="h-4 w-4" />
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-    </AppShell>
+          );
+        })}
+      </div>
+    </div>
   );
-}
+};
